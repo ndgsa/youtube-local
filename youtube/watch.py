@@ -689,14 +689,20 @@ def get_watch_page(video_id=None):
     # Add video title to end of url path so it has a filename other than just
     # "videoplayback" when downloaded
     title = urllib.parse.quote(util.to_valid_filename(info['title'] or ''))
+    no_url_formats = []
     for fmt in info['formats']:
         filename = title
         ext = fmt.get('ext')
         if ext:
             filename += '.' + ext
-        fmt['url'] = fmt['url'].replace(
-            '/videoplayback',
-            '/videoplayback/name/' + filename)
+        if fmt.get('url'):
+            fmt['url'] = fmt['url'].replace(
+                '/videoplayback',
+                '/videoplayback/name/' + filename)
+        else:
+            no_url_formats.append(fmt['itag'])
+    if no_url_formats:
+        print(f"Warning: formats {no_url_formats} has been skipped because they have no url")
 
 
     download_formats = []
