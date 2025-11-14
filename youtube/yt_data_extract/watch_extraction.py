@@ -149,6 +149,8 @@ def _extract_likes_dislikes(renderer_content):
         # this count doesn't have all the digits, it's like 53K for instance
         dumb_count = extract_int(extract_str(multi_get(
             toggle_button_renderer, ['defaultText', 'title'])))
+        if not dumb_count and isinstance(toggle_button_renderer, dict) and toggle_button_renderer.get('iconName', '').lower() == 'like':
+            dumb_count = extract_int(extract_str(toggle_button_renderer.get('title', '')))
 
         # The accessibility text will be "No likes" or "No dislikes" or
         # something like that, but dumb count will be 0
@@ -358,7 +360,7 @@ def _extract_watch_info_mobile(top_level):
 
     # comment section info
     items, _ = extract_items(response, item_types={
-        'commentSectionRenderer', 'commentsEntryPointHeaderRenderer'})
+        'commentSectionRenderer', 'commentsEntryPointHeaderRenderer', 'videoMetadataCarouselViewModel'})
     if items:
         header_type = list(items[0])[0]
         comment_info = items[0][header_type]
@@ -370,6 +372,10 @@ def _extract_watch_info_mobile(top_level):
         if header_type == 'commentsEntryPointHeaderRenderer':
             comment_count_text = extract_str(multi_get(
                 comment_info, 'commentCount', 'headerText'))
+
+        elif header_type == 'videoMetadataCarouselViewModel':
+            comment_count_text = extract_str(deep_get(comment_info, 'carouselTitles', 0, 'carouselTitleViewModel', 'subtitle'))
+
         else:
             comment_count_text = extract_str(deep_get(comment_info,
                 'header', 'commentSectionHeaderRenderer', 'countText'))
@@ -392,6 +398,14 @@ def _extract_watch_info_mobile(top_level):
     # related videos
     related, _ = extract_items(response)
     info['related_videos'] = [extract_item_info(renderer) for renderer in related]
+
+    # likes
+    if info['playlist'] == None and info['like_count'] == None:
+        like_count = multi_deep_get(response, ['contents', 'singleColumnWatchNextResults', 'results', 'results', 'contents', 1, 'slimVideoMetadataSectionRenderer', 'contents', 1, 'compactifyVideoActionBarViewModel', 'buttons', 0, 'buttonViewModel', 'likeButtonViewModel', 'toggleButtonViewModel', 'toggleButtonViewModel', 'defaultButtonViewModel', 'buttonViewModel', 'accessibilityText'])
+        if isinstance(like_count, str) and like_count.lower() in ['like', 'like this video']:
+            info['like_count'] = None
+        elif isinstance(like_count, str) and len(like_count) > 0:
+            info['like_count'] = int(''.join(i for i in like_count if i.isdigit() or i in '-./\\')) # int(re.sub(r'\D', '', like_count))
 
     return info
 
@@ -426,7 +440,46 @@ def _extract_watch_info_desktop(top_level):
     info['view_count'] = extract_int(extract_str(deep_get(video_info, 'viewCount', 'videoViewCountRenderer', 'viewCount')))
 
     related = deep_get(top_level, 'response', 'contents', 'twoColumnWatchNextResults', 'secondaryResults', 'secondaryResults', 'results', default=[])
-    info['related_videos'] = [extract_item_info(renderer) for renderer in related]
+    info['related_videos'] = [extract_item_info(renderer) for renderer in related if not 'continuationItemRenderer' in renderer]
+
+    if not info['description']:
+        info['description'] = deep_get(video_info, 'attributedDescription', 'content')
+    if not info['like_count']:
+        # multi_deep_get(video_info, ['videoActions', 'menuRenderer', 'topLevelButtons', 0, 'segmentedLikeDislikeButtonViewModel', 'likeButtonViewModel', 'likeButtonViewModel', 'toggleButtonViewModel', 'toggleButtonViewModel', 'defaultButtonViewModel', 'buttonViewModel', 'accessibilityText'])
+        # multi_deep_get(video_info, ['videoActions', 'menuRenderer', 'topLevelButtons', 0, 'segmentedLikeDislikeButtonViewModel', 'likeButtonViewModel', 'likeButtonViewModel', 'toggleButtonViewModel', 'toggleButtonViewModel', 'defaultButtonViewModel', 'buttonViewModel', 'title'])
+
+        # multi_deep_get(top_level, ['playerResponse', 'microformat', 'playerMicroformatRenderer', 'likeCount']))
+        # multi_deep_get(top_level, ['response', 'engagementPanels', 4, 'engagementPanelSectionListRenderer', 'content', 'structuredDescriptionContentRenderer', 'items', 1, 'videoDescriptionHeaderRenderer', 'factoid', 0, 'factoidRenderer'])
+
+        like_count = _extract_likes_dislikes({'buttons': [{'slimMetadataButtonRenderer': {'button': multi_deep_get(video_info, ['videoActions', 'menuRenderer', 'topLevelButtons', 0], default={})}}]})
+        liberal_dict_update(info, like_count)
+
+        if isinstance(info['like_count'], str) and info['like_count'].lower() in ['like', 'like this video']:
+            info['like_count'] = None
+        # elif isinstance(info['like_count'], str) and len(info['like_count']) > 0:
+            # info['like_count'] = int(''.join(i for i in info['like_count'] if i.isdigit() or i in '-./\\')) # int(re.sub(r'\D', '', info['like_count']))
+
+    playlist = deep_get(top_level, 'response', 'contents', 'twoColumnWatchNextResults', 'playlist', 'playlist')
+    if playlist is None:
+        info['playlist'] = None
+    else:
+        info['playlist'] = {}
+        info['playlist']['title'] = playlist.get('title')
+        info['playlist']['author'] = extract_str(multi_get(playlist,
+            'ownerName', 'longBylineText', 'shortBylineText', 'ownerText'))
+        author_id = deep_get(playlist, 'longBylineText', 'runs', 0,
+            'navigationEndpoint', 'browseEndpoint', 'browseId')
+        info['playlist']['author_id'] = author_id
+        info['playlist']['author_url'] = concat_or_none(
+            'https://www.youtube.com/channel/', author_id)
+        info['playlist']['id'] = playlist.get('playlistId')
+        info['playlist']['url'] = concat_or_none(
+            'https://www.youtube.com/playlist?list=',
+            info['playlist']['id'])
+        info['playlist']['video_count'] = playlist.get('totalVideos')
+        info['playlist']['current_index'] = playlist.get('currentIndex')
+        # 'playlistPanelVideoRenderer'
+        info['playlist']['items'] = [extract_item_info(i) for i in playlist.get('contents', ())]
 
     return info
 
@@ -707,6 +760,8 @@ def extract_watch_info(polymer_json):
     else:
         info.update(_extract_watch_info_desktop(top_level))
 
+    if info['like_count'] == 0: info['like_count'] = None
+
     # stuff from videoDetails. Use liberal_update to prioritize info from videoDetails over existing info
     vd = deep_get(top_level, 'playerResponse', 'videoDetails', default={})
     liberal_update(info, 'title',      extract_str(vd.get('title')))
@@ -747,6 +802,12 @@ def extract_watch_info(polymer_json):
     info['author_url'] = 'https://www.youtube.com/channel/' + info['author_id'] if info['author_id'] else None
     info['storyboard_spec_url'] = deep_get(player_response, 'storyboards', 'playerStoryboardSpecRenderer', 'spec')
 
+    if not info['comment_count']:
+        c_c_render = multi_deep_get(top_level,  ['response', 'engagementPanels', 0, 'engagementPanelSectionListRenderer', 'header', 'engagementPanelTitleHeaderRenderer'])
+        if isinstance(c_c_render, dict) and extract_str(c_c_render.get('title', '')) == 'Comments':
+            comment_count = extract_str(c_c_render.get('contextualInfo', ''))
+            if comment_count.isdigit(): info['comment_count'] = comment_count
+
     return info
 
 single_char_codes = {
@@ -782,7 +843,9 @@ def js_escape_replace(match):
 # so we just capture all of those until end of script and tell json decoder
 # to ignore extra stuff after the json object
 PLAYER_RESPONSE_RE = re.compile(r'<script[^>]*?>[^<]*?var ytInitialPlayerResponse = ({.*?)</script>')
-INITIAL_DATA_RE = re.compile(r"<script[^>]*?>var ytInitialData = '(.+?[^\\])';")
+# INITIAL_DATA_RE = re.compile(r"<script[^>]*?>var ytInitialData = '(.+?[^\\])';")
+INITIAL_DATA_RE = re.compile(r"""(?:(?:window\s*\[\s*["\']ytInitialData["\']\s*\]|<script[^>]*?>var ytInitialData|ytInitialData)\s*=)\s*'?(?P<json>(?s:.+?[^\\])|{(?s:.+)})'?\s*(?:;</script>)""")
+INITIAL_DATA_ALT_RE = re.compile(r"""(?:(?:<script\b(?!-)[^>]+(?<!-)\bid=["\']yt-initial-data["\'][^>]*>))\s*(?P<json>{(?s:.+)})\s*(?:</script><script)""")
 BASE_JS_RE = re.compile(r'jsUrl":\s*"([\w\-\./]+?/base.js)"')
 JS_STRING_ESCAPE_RE = re.compile(r'\\([^xu]|x..|u....)')
 def extract_watch_info_from_html(watch_html):
@@ -804,12 +867,19 @@ def extract_watch_info_from_html(watch_html):
         player_response = None
 
     if initial_data_match is not None:
-        initial_data = initial_data_match.group(1)
-        initial_data = JS_STRING_ESCAPE_RE.sub(js_escape_replace, initial_data)
-        initial_data = json.loads(initial_data)
+        try:
+            initial_data = JS_STRING_ESCAPE_RE.sub(js_escape_replace, initial_data_match.group(1))
+            initial_data = json.loads(initial_data)
+        except:
+            initial_data = json.loads(initial_data_match.group(1))
     else:
-        print('extract_watch_info_from_html: failed to find initialData')
-        initial_data = None
+        initial_data_match = INITIAL_DATA_ALT_RE.search(watch_html)
+        if initial_data_match is not None:
+            initial_data = initial_data_match.group(1)
+            initial_data = json.loads(initial_data)
+        else:
+            print('extract_watch_info_from_html: failed to find initialData')
+            initial_data = None
 
     # imitate old format expected by extract_watch_info
     fake_polymer_json = {
