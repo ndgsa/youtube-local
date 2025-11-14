@@ -152,6 +152,56 @@ For security reasons, enabling this is not recommended.''',
         'category': 'client',
     }),
 
+    ('use_visitor_data', {
+        'label': 'Use visitor data',
+        'type': bool,
+        'default': True,
+        'comment': '''Add X-Goog-Visitor-Id header to outgoing http requests''',
+        'category': 'client',
+        'hidden': True,
+    }),
+
+    ('use_ytcfg', {
+        'label': 'Use ytcfg for innertube api request',
+        'type': bool,
+        'default': True,
+        'comment': '''Use ytcfg from yt_endpoint for innertube api client requests''',
+        'category': 'client',
+        'hidden': True,
+    }),
+
+    ('use_po_token', {
+        'label': 'Use po_token',
+        'type': bool,
+        'default': False,
+        'comment': '''Use po_token if po_token provider available''',
+        'category': 'client',
+    }),
+
+    ('pot_bound_type', {
+        'label': 'po_token bound type',
+        'type': int,
+        'default': 1,
+        'comment': '''Generate po_token bound by visitorData or videoId.''',
+        'options': [
+            (1, 'visitorData'),
+            (2, 'videoId'),
+        ],
+        'category': 'client',
+        'hidden': False,
+    }),
+
+    ('pot_videos_threshold', {
+        'label': 'po_token threshold',
+        'type': int,
+        'default': 0,
+        'max': 10000,
+        'min': 0,
+        'comment': '''Number of viewed videos required to trigger generation of a new token.''',
+        'category': 'client',
+        'hidden': False,
+    }),
+
     ('related_videos_mode', {
         'type': int,
         'default': 2,
