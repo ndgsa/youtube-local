@@ -21,6 +21,7 @@ import traceback
 
 import cachetools.func
 import copy
+from datetime import datetime
 
 # The trouble with the requests library: It ships its own certificate bundle via certifi
 #  instead of using the system certificate store, meaning self-signed certificates
@@ -1176,7 +1177,7 @@ def generate_api_headers(ua_platform='innertube', client_name=None, use_visitor=
         'Accept': '*/*',
         'Accept-Language': 'en-US,en;q=0.5',
         'Origin': 'https://' + 'www.youtube.com' or innertube.get('INNERTUBE_HOST'),
-        'X-Goog-Visitor-Id': get_visitor_data() if use_visitor else None,}
+        'X-Goog-Visitor-Id': get_ytcfg_data(client_name or client)['visitorData'] if use_visitor else None,}
 
     if ua_platform == 'desktop':
         client_headers = {
@@ -1245,45 +1246,13 @@ def generate_cookie_auth_headers(client_name, origin):
     return headers
 
 
-def get_visitor_data():
-    visitor_data = None
-    visitor_data_cache = os.path.join(settings.data_dir, 'visitorData.txt')
-    if not os.path.exists(settings.data_dir):
-        os.makedirs(settings.data_dir)
-    if os.path.isfile(visitor_data_cache):
-        with open(visitor_data_cache, 'r') as file:
-            print('Getting visitor_data from cache')
-            visitor_data = file.read()
-        max_age = 12*3600
-        file_age = time.time() - os.path.getmtime(visitor_data_cache)
-        if file_age > max_age:
-            print('visitor_data cache is too old. Removing file...')
-            os.remove(visitor_data_cache)
-        return visitor_data
-
-    print('Fetching youtube homepage to get visitor_data')
-    yt_homepage = 'https://www.youtube.com'
-    yt_resp = fetch_url(yt_homepage, headers={'User-Agent': mobile_user_agent}, report_text='Getting youtube homepage')
-    visitor_data_re = r'''"visitorData":\s*?"(.+?)"'''
-    visitor_data_match = re.search(visitor_data_re, yt_resp.decode())
-    if visitor_data_match:
-        visitor_data = visitor_data_match.group(1)
-        print(f'Got visitor_data: {len(visitor_data)}')
-        with open(visitor_data_cache, 'w') as file:
-            print('Saving visitor_data cache...')
-            file.write(visitor_data)
-        return visitor_data
-    else:
-        print('Unable to get visitor_data value')
-    return visitor_data
-
 def call_youtube_api(client, api, data):
     client_params = INNERTUBE_CLIENTS[client]
     context = client_params['INNERTUBE_CONTEXT']
     key = client_params['INNERTUBE_API_KEY']
     host = client_params.get('INNERTUBE_HOST') or 'www.youtube.com'
     user_agent = context['client'].get('userAgent') or mobile_user_agent
-    visitor_data = get_visitor_data()
+    visitor_data = get_ytcfg_data(client)['visitorData']
 
     url = 'https://' + host + '/youtubei/v1/' + api + '?key=' + key
     if visitor_data:
@@ -1300,3 +1269,312 @@ def call_youtube_api(client, api, data):
         report_text='Fetched ' + client + ' youtubei ' + api
     ).decode('utf-8')
     return response
+
+
+
+visitor_data_re = re.compile(r'''"visitorData":\s*?"(.+?)"''')
+visitor_data_re1 = re.compile(r'''"VISITOR_DATA":"([^"]+)"''')
+ytcfg_re = re.compile(r'ytcfg\.set\s*\(\s*({.+?})\s*\)\s*;')
+def get_data_from_ytcfg_endpoint_(client_name, videoId=None, visitorData=None):
+    ytcfg = {}
+    headers = {}
+    yt_data = {
+        'visitorData': None,
+        'dataSyncId': None,
+        'userSessionId': None,
+        'delegatedSessionId': None,
+        'sessionIndex': None,
+        'loggedIn': None,
+        'playerVersion': None,
+        'playabilityStatus': None,
+        'INNERTUBE': {
+            'INNERTUBE_API_KEY': None,
+            'INNERTUBE_CONTEXT': {'client': {}},
+            'INNERTUBE_CONTEXT_CLIENT_NAME': None,
+        },
+        'poTokenData': {},
+    }
+    yt_endpoint = {
+        'mweb': 'https://m.youtube.com',
+        'web': 'https://www.youtube.com',
+        'web_safari': 'https://www.youtube.com',
+        'web_music': 'https://music.youtube.com',
+        'web_creator': 'https://studio.youtube.com',
+        # 'web_embedded': f'https://www.youtube.com/embed/{video_id}?html5=1',
+        'tv': 'https://www.youtube.com/tv',
+        'tv_downgraded': 'https://www.youtube.com/tv',
+        'tv_samsung': 'https://www.youtube.com/tv',
+        'tv_simply': 'https://www.youtube.com/tv',
+    }
+    if client_name not in yt_endpoint: client_name = 'mweb'
+    originalUrl = yt_endpoint[client_name]
+
+    if videoId and visitorData:
+        headers = generate_api_headers(update_headers_with=(
+            ('User-Agent', INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client'].get('userAgent') or get_user_agent('mobile')),
+            ('X-Goog-Visitor-Id', visitorData),))
+        response = fetch_url(
+            f'https://m.youtube.com/watch?bpctr=9999999999&has_verified=1&hl=hl&gl=gl&v={videoId}',
+            headers=headers).decode('utf-8')
+    else:
+        headers['User-Agent'] = INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client'].get('userAgent', '').replace(',gzip(gfe)', '') or get_user_agent('mobile')
+        response = fetch_url(originalUrl, headers=headers, report_text=f'Fetching {client_name} endpoint').decode()
+
+    ytcfg_match = re.search(ytcfg_re, response)
+    if ytcfg_match:
+        ytcfg = json.loads(ytcfg_match.group(1))
+    else:
+        print('Unable to find ytcfg')
+        visitor_data_match = re.search(visitor_data_re, response) or re.search(visitor_data_re1, response)
+        if visitor_data_match: yt_data['visitorData'] = visitor_data_match.group(1)
+        else: print('Unable to find visitorData')
+
+    from youtube.yt_data_extract import multi_deep_get
+
+    yt_data['visitorData'] = multi_deep_get(ytcfg,
+        ['INNERTUBE_CONTEXT', 'client', 'visitorData'],
+        ['responseContext', 'visitorData'],
+        ['VISITOR_DATA'], default=None)
+    yt_data['playerVersion'] = multi_deep_get(ytcfg,
+    ['PLAYER_JS_URL'],
+    ['WEB_PLAYER_CONTEXT_CONFIGS', 'WEB_PLAYER_CONTEXT_CONFIG_ID_LIVING_ROOM_WATCH', 'jsUrl'], # tv
+    ['WEB_PLAYER_CONTEXT_CONFIGS', 'WEB_PLAYER_CONTEXT_CONFIG_ID_LIVING_ROOM_WATCH', 'trustedJsUrl', 'privateDoNotAccessOrElseTrustedResourceUrlWrappedValue'],
+    ['WEB_PLAYER_CONTEXT_CONFIGS', 'WEB_PLAYER_CONTEXT_CONFIG_ID_KEVLAR_WATCH', 'jsUrl'], # web
+    ['WEB_PLAYER_CONTEXT_CONFIGS', 'WEB_PLAYER_CONTEXT_CONFIG_ID_KEVLAR_WATCH', 'trustedJsUrl', 'privateDoNotAccessOrElseTrustedResourceUrlWrappedValue'],
+    ['WEB_PLAYER_CONTEXT_CONFIGS', 'WEB_PLAYER_CONTEXT_CONFIG_ID_MWEB_WATCH', 'jsUrl'], # mweb
+    ['WEB_PLAYER_CONTEXT_CONFIGS', 'WEB_PLAYER_CONTEXT_CONFIG_ID_MWEB_WATCH', 'trustedJsUrl', 'privateDoNotAccessOrElseTrustedResourceUrlWrappedValue'],
+    default='///').split('/')[3]
+    if yt_data['playerVersion'] in [None, ''] or len(yt_data['playerVersion']) != 8:
+        try: yt_data['playerVersion'] = re.search(player_version_re, json.dumps(ytcfg)).group(1)
+        except: yt_data['playerVersion'] = None
+
+    yt_data['INNERTUBE']['INNERTUBE_API_KEY'] = multi_deep_get(ytcfg, ['INNERTUBE_API_KEY'], default=None)
+    ytcfg_context = multi_deep_get(ytcfg, ['INNERTUBE_CONTEXT'], default=None)
+    client_context_keys = [
+        'deviceMake', 'deviceModel', 'userAgent', 'clientPlatform', 'clientName', 'clientVersion',
+        'osName', 'osVersion', 'androidSdkVersion', 'platform', 'clientScreen', 'targetDomain',]
+    if ytcfg_context and 'client' in ytcfg_context:
+        for k in client_context_keys:
+            if k in ytcfg_context['client']: yt_data['INNERTUBE']['INNERTUBE_CONTEXT']['client'][k] = ytcfg_context['client'][k]
+    yt_data['INNERTUBE']['INNERTUBE_CONTEXT_CLIENT_NAME'] = multi_deep_get(ytcfg, ['INNERTUBE_CONTEXT_CLIENT_NAME'], default=None)
+
+    def parse_data_sync_id(datasyncId):
+        if not datasyncId: return None, None
+        first, _, second = datasyncId.partition('||')
+        if second: return first, second
+        return None, first
+
+    yt_data['dataSyncId'] = multi_deep_get(ytcfg, ['DATASYNC_ID'], ['responseContext', 'mainAppWebResponseContext', 'datasyncId'], default=None)
+    yt_data['userSessionId'] = multi_deep_get(ytcfg, ['USER_SESSION_ID'], default=None) or parse_data_sync_id(yt_data['dataSyncId'])[1]
+    yt_data['delegatedSessionId'] = multi_deep_get(ytcfg, ['DELEGATED_SESSION_ID'], default=None) or parse_data_sync_id(yt_data['dataSyncId'])[0]
+    yt_data['sessionIndex'] = multi_deep_get(ytcfg, ['SESSION_INDEX'], default=None)
+    yt_data['loggedIn'] = multi_deep_get(ytcfg, ['LOGGED_IN'], default=False)
+
+    if yt_data['visitorData']:
+        yt_data['playabilityStatus'] = get_data_from_api_or_check('android', get_random_popular_videoId(), yt_data['visitorData'])['playabilityStatus']
+
+    return yt_data
+
+def get_data_from_api_or_check(client_name, videoId=None, visitorData=None):
+    yt_data = {
+        'visitorData': None,
+        'dataSyncId': None,
+        'userSessionId': None,
+        'delegatedSessionId': None,
+        'sessionIndex': None,
+        'loggedIn': None,
+        'playerVersion': None,
+        'playabilityStatus': None,
+        'INNERTUBE': {
+            'INNERTUBE_API_KEY': None,
+            'INNERTUBE_CONTEXT': {'client': {}},
+            'INNERTUBE_CONTEXT_CLIENT_NAME': None,
+        },
+        'poTokenData': {},
+    }
+    client = INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client']
+    if videoId and visitorData:
+        origin = 'https://www.youtube.com'
+        api = 'player'
+        data = {
+            'videoId': videoId,
+            'contentCheckOk': True,
+            'racyCheckOk': True,
+            "request": {"internalExperimentFlags": [], "useSsl": True,},
+            "user": {"lockedSafetyMode": False,},}
+    else:
+        origin = 'https://youtubei.googleapis.com'
+        api = 'visitor_id'
+        data = {
+            "request": {"internalExperimentFlags": [], "useSsl": True,},
+            "user": {"lockedSafetyMode": False,},}
+    payload = {
+        'context': {
+            'client': {
+                'hl': 'en',
+                'gl': 'US',
+                'clientName': client['clientName'],
+                'clientVersion': client['clientVersion'],
+                'userAgent': client.get('userAgent') or get_user_agent('mobile'),
+                'osName': client.get('osName', ''),
+                'osVersion': client.get('osVersion', ''),
+                "utcOffsetMinutes": 0,
+            },
+        },
+        **data,
+    }
+    headers = {
+        'Accept': '*/*',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Content-Type': 'application/json',
+        'X-Goog-Visitor-Id': visitorData,
+        'X-YouTube-Client-Name': str(INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT_CLIENT_NAME']),
+        'X-YouTube-Client-Version': client['clientVersion'],
+        'X-YouTube-Api-Format-Version': '1' if visitorData else '2',
+        'User-Agent': client.get('userAgent') or get_user_agent('mobile'),
+        'Origin': origin,
+    }
+    if not visitorData: del headers['X-Goog-Visitor-Id']
+
+    response = fetch_url(
+        origin + f'/youtubei/v1/{api}?prettyPrint=false',
+        data=json.dumps(payload), headers=headers,
+        debug_name='youtubei_' + api + '_' + client_name,
+        report_text='Fetched ' + client_name + ' youtubei ' + api
+    )
+    response = json.loads(response.decode('utf-8'))
+    from youtube.yt_data_extract import multi_deep_get
+    if videoId and visitorData:
+        yt_data['playabilityStatus'] = multi_deep_get(response, ['playabilityStatus', 'status'], default=None)
+        # formats = multi_deep_get(response, ['streamingData', 'formats'], default=[])
+        # for format in formats:
+            # if format['itag'] == 18: yt_data['playabilityStatus'] = 'OK'
+    else:
+        yt_data['visitorData'] = multi_deep_get(response, ['responseContext', 'visitorData'], default=None)
+    return yt_data
+
+def is_valid_visitor_using_watch(client_name, videoId, visitorData):
+    headers = generate_api_headers(update_headers_with=(('User-Agent', INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client']['userAgent']), ('X-Goog-Visitor-Id', visitorData),))
+    watch_html = fetch_url(
+        f'https://m.youtube.com/watch?bpctr=9999999999&has_verified=1&hl=hl&gl=gl&v={videoId}',
+        headers=headers
+    ).decode('utf-8')
+    from youtube.yt_data_extract import extract_watch_info_from_html, signature_solver
+    junk_info = extract_watch_info_from_html(watch_html)
+    signature_solver(settings.signature_solver_id, junk_info)
+    format_url = junk_info['formats'][1]['url'] or junk_info['formats'][0]['url']
+    if format_url == None: return False # sabr forced and no itag 18
+    try: check_stream_url(client_name, format_url)
+    except StreamUrlError: return False
+    except Exception: raise
+    return True
+
+@cachetools.func.ttl_cache(maxsize=3, ttl=2*3600)
+def get_data_from_ytcfg_endpoint(client_name):
+    videoId = get_random_popular_videoId()
+    retries = 1
+    while retries > 0:
+        # yt_data = get_data_from_api_or_check(client_name)
+        yt_data = get_data_from_ytcfg_endpoint_(client_name)
+        # if yt_data['visitorData']:
+            # tv type clients and mweb client fail this check
+            # if get_data_from_api_or_check(client_name, videoId, yt_data['visitorData'])['playabilityStatus'] == 'OK': break
+            # else: print('Invalid visitorData. Trying to generate new visitorData!')
+        # else: break
+        retries -= 1
+        # time.sleep(2)
+    return yt_data
+
+@cachetools.func.ttl_cache(maxsize=3, ttl=12*3600)
+def generate_ytcfg_data(client_name, visitor_type):
+    # There are different options to get visitorData
+    if visitor_type == 'po_token':   yt_data = get_po_token_visitor_data(settings.use_po_token)
+    elif visitor_type == 'api':      yt_data = get_data_from_api_or_check(client_name)
+    elif visitor_type == 'ytcfg':    yt_data = get_data_from_ytcfg_endpoint(client_name)
+    else: raise NotImplementedError('Unknown visitor_type')
+    yt_data = {'type': visitor_type, 'timestamp': str(datetime.now()), **yt_data}
+    return yt_data
+
+def read_ytcfg_data(yt_data_cache, visitor_type):
+    if visitor_type: print(f'Getting {visitor_type} type yt_data from cache')
+    with open(yt_data_cache, 'r') as file:
+        yt_data = json.load(file)
+    return yt_data
+
+@cachetools.func.ttl_cache(maxsize=3, ttl=2*3600)
+def get_ytcfg_data_(client_name, visitor_type):
+    yt_data = {}
+    yt_data_cache = os.path.join(settings.players_cache_dir, 'yt_data.txt')
+
+    if not os.path.exists(settings.players_cache_dir):
+        os.makedirs(settings.players_cache_dir)
+
+    if os.path.exists(yt_data_cache):
+        file_age = time.time() - os.path.getmtime(yt_data_cache)
+        if file_age > 12*3600:
+            print('yt_data cache is older than 12 hours')
+            os.remove(yt_data_cache)
+        else:
+            yt_data = read_ytcfg_data(yt_data_cache, visitor_type=None)
+            if yt_data.get('type') != visitor_type:
+                os.remove(yt_data_cache)
+
+    if not os.path.isfile(yt_data_cache):
+        yt_data = generate_ytcfg_data(client_name, visitor_type)
+        if yt_data.get('visitorData'):
+            print(f"Got new {visitor_type} type yt_data: {len(yt_data.get('visitorData'))}")
+            with open(yt_data_cache, 'w') as file:
+                file.write(json.dumps(yt_data))
+        else:
+            print('Unable to generate yt_data')
+
+    yt_data = read_ytcfg_data(yt_data_cache, visitor_type)
+    return yt_data
+
+def get_ytcfg_data(client_name=None):
+    if not client_name: client_name, _ = get_innertube_client(client_name=settings.innertube_client_name)
+    if settings.use_po_token: visitor_type = 'po_token'
+    else: visitor_type = 'ytcfg'
+    yt_data = get_ytcfg_data_(client_name, visitor_type)
+    return yt_data
+
+def reset_visitor_data_po_token():
+    print('Resetting po_token and ytcfg data')
+    get_data_from_ytcfg_endpoint.cache_clear()
+    get_ytcfg_data_.cache_clear()
+    generate_ytcfg_data.cache_clear()
+    visitor_data_cache = os.path.join(settings.players_cache_dir, 'yt_data.txt')
+    if os.path.exists(visitor_data_cache): os.remove(visitor_data_cache)
+
+    generate_po_token.cache_clear()
+    get_po_token_visitor_data.cache_clear()
+
+
+@cachetools.func.ttl_cache(maxsize=1, ttl=2*3600)
+def get_po_token_visitor_data(c_p, identifier=''):
+    yt_data = {'poTokenData': {}}
+    if settings.use_po_token:
+        yt_data_cache = os.path.join(settings.players_cache_dir, 'yt_data.txt')
+        if os.path.exists(yt_data_cache):
+            yt_data = read_ytcfg_data(yt_data_cache, visitor_type=None)
+        if yt_data.get('type') != 'po_token':
+            yt_data = generate_po_token(settings.po_token_provider, identifier)
+        if yt_data.get('poTokenData', {}) == {}:
+            if identifier: print('Unable to get player bound po_token')
+            else: print('Unable to get po_token')
+    return yt_data
+
+
+def append_po_token(info):
+    po_token = get_po_token_visitor_data(settings.use_po_token)['poTokenData'].get('poToken')
+    if po_token:
+        info['poToken'] = po_token
+        tmp = []
+        for fmt in info['formats']:
+            if fmt['url']:
+                fmt['url'] += f'&pot={po_token}'
+                tmp.append(fmt)
+        info['formats'] = tmp
+    else:
+        return False
+
