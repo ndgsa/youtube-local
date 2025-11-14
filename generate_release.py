@@ -289,6 +289,20 @@ os.makedirs('./youtube-local/assets/other/js/_node/', exist_ok=True)
     # check_subp(subprocess.run([r'7z', '-y', 'e', '-o./youtube-local/assets/other/js/_node/', node_name, "node-*/node.exe"]))
 #### os.remove(node_name)
 
+os.makedirs('./youtube-local/assets/other/js/ejs/', exist_ok=True)
+ejs_version = '0.9.0'
+yt_solver_lib_url = f"https://github.com/yt-dlp/ejs/releases/download/{ejs_version}/yt.solver.lib.min.js"
+yt_solver_lib_sha256 = 'e6fe4b2737342acc9d89fa5f92d396327f70e4eb440502559dd10698db4eeb92'
+yt_solver_lib_name = 'yt.solver.lib.min_' + ejs_version.replace('.', '') + '.js'
+yt_solver_core_url = f"https://github.com/yt-dlp/ejs/releases/download/{ejs_version}/yt.solver.core.min.js"
+yt_solver_core_sha256 = '0d53402acfb7633a0cef0f7721a4c6afcaf535e69b9929b3735cd91d86b4d304'
+yt_solver_core_name = 'yt.solver.core.min_' + ejs_version.replace('.', '') + '.js'
+download_if_not_exists(yt_solver_lib_name, yt_solver_lib_url, sha256=yt_solver_lib_sha256)
+download_if_not_exists(yt_solver_core_name, yt_solver_core_url, sha256=yt_solver_core_sha256)
+log('Copying yt_solver js files')
+shutil.move(yt_solver_lib_name, r'./youtube-local/assets/other/js/ejs/' + yt_solver_lib_name)
+shutil.move(yt_solver_core_name, r'./youtube-local/assets/other/js/ejs/' + yt_solver_core_name)
+
 # ----------- Create release zip -----------
 output_filename = release_tag + '-' + suffix + '-' + bitness + '.zip'
 if os.path.exists('./' + output_filename):
