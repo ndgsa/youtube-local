@@ -1353,14 +1353,14 @@ def call_youtube_api(client, api, data, query_params=None, use_visitor=True, rep
     if use_visitor:
         if settings.use_po_token and po_token_data != {} and data.get('videoId'): # dont like this aproach
             print(f"Generating player bound po_token for {data['videoId']}")
-            po_token_data = { 'poToken': get_po_token_visitor_data(settings.use_po_token, identifier=data['videoId']).get('poToken') }
+            po_token_data = { 'poToken': get_po_token_visitor_data(settings.use_po_token, identifier=data['videoId'])['poTokenData'].get('poToken') }
         elif settings.use_po_token:
             print(f"Using session bound po_token")
-            po_token_data = { 'poToken': get_po_token_visitor_data(settings.use_po_token).get('poToken') }
+            po_token_data = { 'poToken': get_po_token_visitor_data(settings.use_po_token)['poTokenData'].get('poToken') }
 
     data['context'] = context
     require_js_player = client_params.get('REQUIRE_JS_PLAYER')
-    if require_js_player and data.get('videoId'):
+    if require_js_player and data.get('videoId') and use_visitor:
         print('js player is required for this client: ' + str(client))
 
         player_data = get_player_data(
@@ -1379,7 +1379,7 @@ def call_youtube_api(client, api, data, query_params=None, use_visitor=True, rep
                     }
                 }
 
-    if po_token_data and data.get('videoId'):
+    if po_token_data and data.get('videoId') and use_visitor:
         data['serviceIntegrityDimensions'] = po_token_data
 
     url = 'https://' + host + '/youtubei/v1/' + api
@@ -1784,6 +1784,99 @@ def get_po_token_visitor_data(c_p, identifier=''):
         if yt_data.get('poTokenData', {}) == {}:
             if identifier: print('Unable to get player bound po_token')
             else: print('Unable to get po_token')
+    return yt_data
+
+@cachetools.func.ttl_cache(maxsize=2, ttl=2*3600)
+def generate_po_token(po_token_provider, identifier=''):
+    print('Generating po_token...')
+
+    js_dir = os.path.join(settings.other_dir, 'js')
+    js_extra_dir = os.path.join(js_dir, 'pot')
+    if not os.path.isdir(js_dir): os.makedirs(js_dir)
+
+    reset_visitor_data_po_token()
+    yt_data = get_ytcfg_data_(settings.innertube_client_name, 'ytcfg')
+    yt_data['type'] = 'po_token'
+    yt_data['poTokenData'] = {}
+
+    if po_token_provider < 4:
+
+        if po_token_provider == 1:
+            pot_generator_script = 'generate_po_token.js'
+            response_type = 'po_token'
+        elif po_token_provider == 2:
+            pot_generator_script = 'generate_po_token_2.js'
+            response_type = 'po_token_2'
+        elif po_token_provider == 3:
+            pot_generator_script = 'botGuard/vm/botGuard1.js'
+            response_type = 'po_token_3'
+
+        pot_generator_fullpath = os.path.join(js_extra_dir, pot_generator_script)
+        if not os.path.isfile(pot_generator_fullpath):
+            print("pot_generator_script unavailable")
+            return yt_data
+
+        curdir = os.getcwd()
+        os.chdir(js_extra_dir)
+
+        print('po_token generation starts. Please wait until it finishes... (30 seconds)')
+        from youtube.yt_data_extract import _run_js_runtime_file
+        if identifier == '': output = _run_js_runtime_file(pot_generator_fullpath, response_type=response_type)
+        else: output = _run_js_runtime_file(pot_generator_fullpath, identifier, response_type=response_type)
+
+        if po_token_provider == 3: # botGuard do not retrieve visitorData so use ytcfg visitorData
+            output['visitorData'] = yt_data['visitorData']
+
+        os.chdir(curdir)
+
+    elif po_token_provider == 4:
+        import urllib.request
+        proxy = ''
+        if settings.route_tor > 0:
+            proxy = f'socks5h://localhost:{settings.tor_port}'
+        if settings.proxy_url.strip() and settings.use_proxy != 0:
+            proxy = settings.proxy_url.strip()
+        client, client_params = get_innertube_client(client_name='web') # other clients not working
+        context = client_params['INNERTUBE_CONTEXT']
+        payload = {'bypass_cache': True, 'innertube_context': context}
+        visitorData = yt_data['visitorData']
+        if not identifier: payload['content_binding'] = visitorData
+        else: payload['content_binding'] = identifier
+        if proxy: payload['proxy'] = proxy
+        try:
+            if proxy:
+                # workaround for fetch_url which doesn't work with localhost if proxy is enabled.
+                with urllib.request.urlopen('http://localhost:4416/ping') as resp:
+                    ping_result = json.loads(resp.read())
+            else:
+                ping_result = json.loads(fetch_url('http://localhost:4416/ping').decode())
+            print(f"Using bgutil server {ping_result['version']}")
+            if not proxy:
+                response = fetch_url('http://localhost:4416/get_pot',
+                    report_text=f'Getting po_token via bgutil server',
+                    headers={'Content-Type': 'application/json'},
+                    data=json.dumps(payload))
+            else:
+                print(f'Getting po_token via bgutil server')
+                req = urllib.request.Request(url='http://localhost:4416/get_pot',
+                    headers={'Content-Type': 'application/json'},
+                    data=json.dumps(payload).encode('utf-8'))
+                with urllib.request.urlopen(req) as resp:
+                    response = resp.read()
+            output = json.loads(response.decode())
+            output['visitorData'] = visitorData
+        except Exception as err:
+            print(err)
+            print('''Unable to generate po_token.
+                Make sure that bgutil server is running on localhost:4416.
+                Refer to https://github.com/Brainicism/bgutil-ytdlp-pot-provider for more detils.''')
+            return yt_data
+
+    if identifier:
+        output['identifier'] = identifier
+    print(f"Got player_pot: { len(output['poToken']) }")
+    yt_data['poTokenData'] = output
+
     return yt_data
 
 
