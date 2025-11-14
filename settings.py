@@ -74,16 +74,80 @@ For security reasons, enabling this is not recommended.''',
 
     ('innertube_client_name', {
         'type': str,
-        'default': 'android',
+        'default': 'visionos_new',
         'label': 'Innertube client',
-        'comment': '''innertube client to access YouTube API, i.e. fetching player data
-        Available clients: android, ios, android-test-suite, web
-        ''',
+        'comment': '''innertube client to access YouTube API, i.e. fetching player data''',
+        'options': [
+            ('android'),                 #
+            # ('android-test-suite'),    # not working
+            # ('android_creator'),       #(require: cookies;)
+            # ('android_producer'),      #(require: cookies;)
+            # ('android_vr'),            #(require: cookies; po_token)
+            # ('android_vr_pico'),       #(require: cookies; po_token)
+            # ('android_xr'),            # not working
+            # ('android_kids'),          # not working
+            ('android_sdkless'),         #
+
+            # ('ios'),                   #(require: po_token;) after 1 minute fails
+            # ('ipados'),                #(require: po_token;) after 1 minute fails
+            ('ios_producer'),            #
+            # ('visionos'),              #
+            ('visionos_new'),            #
+
+            ('mweb'),                    #
+            # ('web'),                   #(require: js; sabr;)
+            # ('web_creator'),           # not working (require: js; cookies; po_token;)
+            # ('web_safari'),            # not working
+            # ('web_embedded'),          # not working
+            ('web_remix'),               #(require: js; po_token;)
+            ('web_downgraded'),          #(require: js; po_token;)
+
+            # ('tv_embedded'),           #(require: js; cookies;)
+            # ('tv'),                    # not working
+            ('tv_simply'),               #(require: js; po_token;)
+            # ('tv_downgraded'),         #(require: js; po_token;)
+            ('tv_samsung'),              #(require: js;)
+            # ('tv_sabr'),               # not working
+        ],
+        'category': 'client',
+    }),
+
+    ('fallback_innertube_client_name', {
+        'type': str,
+        'default': 'tv_simply',
+        'label': 'Fallback innertube client',
+        'comment': '''if main innertube client fails try other one''',
         'options': [
             ('android'),
-            ('ios'),
             ('android-test-suite'),
+            ('android_creator'),
+            ('android_producer'),
+            ('android_vr'),
+            ('android_vr_pico'),
+            ('android_xr'),
+            ('android_kids'),
+            ('android_sdkless'),
+
+            ('ios'),
+            ('ipados'),
+            ('ios_producer'),
+            ('visionos'),
+            ('visionos_new'),
+
+            ('mweb'),
             ('web'),
+            ('web_creator'),
+            ('web_safari'),
+            ('web_embedded'),
+            ('web_remix'),
+            ('web_downgraded'),
+
+            ('tv_embedded'),
+            ('tv'),
+            ('tv_simply'),
+            ('tv_downgraded'),
+            ('tv_samsung'),
+            ('tv_sabr'),
         ],
         'category': 'client',
     }),
