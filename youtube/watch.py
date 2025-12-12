@@ -702,6 +702,8 @@ def get_watch_page(video_id=None):
 
 
     referrer_url = request.referrer if request.referrer else ""
+    if (referrer_url.endswith('/edit/') or referrer_url.endswith('/edit')) and (not referrer_url.endswith('/playlists/edit') or not referrer_url.endswith('/playlists/edit/')):
+        referrer_url = referrer_url.replace('/edit/', '').replace('/edit', '')
     if ("youtube.com/playlists/" in referrer_url) or request.args.get('local_list') or urllib.parse.parse_qs(request.path).get('local_list'):
         if request.args.get('local_list'):
             p_name = request.args.get('local_list')
