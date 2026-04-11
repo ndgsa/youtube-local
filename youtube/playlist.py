@@ -10,6 +10,7 @@ import gevent
 import math
 from flask import request
 import flask
+import cachetools.func
 
 
 def playlist_ctoken(playlist_id, offset, include_shorts=True):
@@ -29,60 +30,91 @@ def playlist_ctoken(playlist_id, offset, include_shorts=True):
 
     return base64.urlsafe_b64encode(pointless_nest).decode('ascii')
 
-
-def playlist_first_page(playlist_id, report_text='Retrieved playlist'):
+def playlist_call_api(data, report_text, debug_name):
     # Use innertube API (pbj=1 no longer works for many playlists)
+    headers_desktop = util.generate_api_headers(ua_platform='desktop')
     key = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8'
     url = 'https://www.youtube.com/youtubei/v1/browse?key=' + key
-
-    data = {
+    payload = {
         'context': {
             'client': {
                 'hl': 'en',
                 'gl': 'US',
                 'clientName': 'WEB',
-                'clientVersion': '2.20240327.00.00',
+                'clientVersion': headers_desktop['X-YouTube-Client-Version'],
             },
         },
-        'browseId': 'VL' + playlist_id,
+        **data,
     }
-
-    content_type_header = (('Content-Type', 'application/json'),)
     content = util.fetch_url(
-        url, util.desktop_xhr_headers + content_type_header,
-        data=json.dumps(data),
-        report_text=report_text, debug_name='playlist_first_page'
-    )
-    return json.loads(content.decode('utf-8'))
+        url, util.merge_dicts(headers_desktop, {'Content-Type': 'application/json'}),
+        data=json.dumps(payload), report_text=report_text, debug_name=debug_name)
+    content = json.loads(content.decode('utf-8'))
+
+    # as alternative
+    # content = json.loads(util.call_youtube_api('web', 'browse', data,
+        # use_visitor=False, report_text=report_text, debug_name=debug_name))
+
+    return content
+
+@cachetools.func.ttl_cache(maxsize=20, ttl=10*120)
+def playlist_first_page(playlist_id, report_text="Retrieved playlist",
+                        use_mobile=False):
+    return playlist_call_api({'browseId': 'VL' + playlist_id}, report_text=report_text, debug_name='playlist_first_page')
 
 
+@cachetools.func.ttl_cache(maxsize=20, ttl=10*120)
 def get_videos(playlist_id, page, include_shorts=True, page_size=100,
                report_text='Retrieved playlist'):
-    key = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8'
-    url = 'https://www.youtube.com/youtubei/v1/browse?key=' + key
-
     ctoken = playlist_ctoken(playlist_id, (int(page)-1)*page_size,
                              include_shorts=include_shorts)
+    return playlist_call_api({'continuation': ctoken}, report_text=report_text, debug_name='playlist_videos')
 
-    data = {
-        'context': {
-            'client': {
-                'hl': 'en',
-                'gl': 'US',
-                'clientName': 'WEB',
-                'clientVersion': '2.20240327.00.00',
-            },
-        },
-        'continuation': ctoken,
-    }
 
-    content_type_header = (('Content-Type', 'application/json'),)
+@cachetools.func.ttl_cache(maxsize=20, ttl=10*120)
+def playlist_first_page_old(playlist_id, report_text="Retrieved playlist",
+                        use_mobile=False):
+    if use_mobile:
+        url = 'https://m.youtube.com/playlist?list=' + playlist_id + '&pbj=1'
+        content = util.fetch_url(
+            url, util.generate_api_headers(ua_platform='mobile'),
+            report_text=report_text, debug_name='playlist_first_page'
+        )
+        content = json.loads(content.decode('utf-8'))
+    else:
+        url = 'https://www.youtube.com/playlist?list=' + playlist_id + '&pbj=1'
+        content = util.fetch_url(
+            url, util.generate_api_headers(ua_platform='desktop'),
+            report_text=report_text, debug_name='playlist_first_page'
+        )
+        content = json.loads(content.decode('utf-8'))
+
+    return content
+
+
+@cachetools.func.ttl_cache(maxsize=20, ttl=10*120)
+def get_videos_old(playlist_id, page, include_shorts=True, use_mobile=False,
+               report_text='Retrieved playlist'):
+    # mobile requests return 20 videos per page
+    if use_mobile:
+        page_size = 20
+        headers = util.generate_api_headers(ua_platform='mobile')
+    # desktop requests return 100 videos per page
+    else:
+        page_size = 100
+        headers = util.generate_api_headers(ua_platform='desktop')
+
+    url = "https://m.youtube.com/playlist?ctoken="
+    url += playlist_ctoken(playlist_id, (int(page)-1)*page_size,
+                           include_shorts=include_shorts)
+    url += "&pbj=1"
     content = util.fetch_url(
-        url, util.desktop_xhr_headers + content_type_header,
-        data=json.dumps(data),
-        report_text=report_text, debug_name='playlist_videos'
+        url, headers, report_text=report_text,
+        debug_name='playlist_videos'
     )
-    return json.loads(content.decode('utf-8'))
+
+    info = json.loads(content.decode('utf-8'))
+    return info
 
 
 @yt_app.route('/playlist')
@@ -104,7 +136,7 @@ def get_playlist_page():
         tasks = (
             gevent.spawn(
                 playlist_first_page, playlist_id,
-                report_text='Retrieved playlist info'
+                report_text='Retrieved playlist info', use_mobile=True
             ),
             gevent.spawn(get_videos, playlist_id, page)
         )
