@@ -627,7 +627,10 @@ def extract_item_info(item, additional_info={}):
             info['playlist_type'] = "video"
 
             info['id'] = multi_deep_get(item, ['rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'watchEndpoint', 'videoId'], ['contentId'])
-            info['duration'] = multi_deep_get(item, ['contentImage', 'thumbnailViewModel', 'overlays', 0, 'thumbnailOverlayBadgeViewModel', 'thumbnailBadges', 0, 'thumbnailBadgeViewModel', 'text'])
+            info['duration'] = multi_deep_get(item, ['contentImage', 'thumbnailViewModel', 'overlays', 0, 'thumbnailOverlayBadgeViewModel', 'thumbnailBadges', 0, 'thumbnailBadgeViewModel', 'text'], ['contentImage', 'thumbnailViewModel', 'overlays', 0, 'thumbnailBottomOverlayViewModel', 'badges', 0, 'thumbnailBadgeViewModel', 'rendererContext', 'accessibilityContext', 'label'])
+            if info['duration'] and info['duration'].strip() and ':' not in info['duration']:
+                info['duration'] = convert_duration_string(info['duration'])
+
             if not info['thumbnail']:
                 info['thumbnail'] = normalize_url(multi_deep_get(item,
                     ['contentImage', 'thumbnailViewModel', 'image', 'sources', 1, 'url'],
