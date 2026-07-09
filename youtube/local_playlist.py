@@ -40,6 +40,10 @@ def is_custom_type_playlist_name(name, custom=None):
         is_custom = None
     elif custom == 'cha_p' and not _CHANNEL_AGGREGATE_PLAYLISTS_NAME_RE.match(name):
         is_custom = None
+    elif custom == 'big' and not _BIG_PLAYLIST_VIDEOS_NAME_RE.match(name):
+        is_custom = None
+    elif custom == 'imported' and not _IMPORTED_PLAYLIST_VIDEOS_NAME_RE.match(name):
+        is_custom = None
     elif custom == 'no_hidden_channels_videos' and name in ["related_hidden_channels", "search_hidden_channels", "related_hidden_videos", "search_hidden_videos"]:
         is_custom = None
     elif custom == 'no_hidden_channels' and name in ["related_hidden_channels", "search_hidden_channels"]:
@@ -47,6 +51,10 @@ def is_custom_type_playlist_name(name, custom=None):
     elif _SEARCH_AGGREGATE_PLAYLIST_NAME_RE.match(name):
         is_custom = True
     elif _CHANNEL_AGGREGATE_VIDEOS_NAME_RE.match(name) or _CHANNEL_AGGREGATE_PLAYLISTS_NAME_RE.match(name):
+        is_custom = True
+    elif _BIG_PLAYLIST_VIDEOS_NAME_RE.match(name):
+        is_custom = True
+    elif _IMPORTED_PLAYLIST_VIDEOS_NAME_RE.match(name):
         is_custom = True
     elif name in ["related_hidden_channels", "search_hidden_channels", "related_hidden_videos", "search_hidden_videos"]:
         is_custom = True
@@ -559,6 +567,12 @@ def edit_playlist():
         if request.values.get('import_playlist', None) == 'true':
             items = get_all_videos_from_playlist(request.values['playlist_id'])
             items = items[::-1]  # items must be reversed
+
+            items = [json.loads(i) for i in items]
+            for i in items:
+                [i.pop(f, None) for f in ['approx_view_count', 'time_published'] if f in i]
+            items = [json.dumps(i) for i in items]
+
             if playlist_name in get_playlist_names():
                 print(f'Playlist name {playlist_name} already exist, adding random value to playlist name.')
                 add_to_playlist(f"{playlist_name}_{str(os.urandom(2).hex())}", items)
@@ -606,7 +620,14 @@ def import_videos_to_playlist(playlist_name, request):
 
         # if .txt contains dicts
         if all(x in list_video_url[0] for x in ["id", "title", "author", "author_id", "duration"]):
-            add_to_playlist(playlist_name, list_video_url)
+            if is_custom_type_playlist_name(playlist_name, 'no_hidden_channels'):
+                add_to_playlist(playlist_name, list_video_url)
+            else:
+                list_video_url = [json.loads(i) for i in list_video_url]
+                for i in list_video_url:
+                    [i.pop(f, None) for f in ['approx_view_count', 'time_published'] if f in i]
+                list_video_url = [json.dumps(i) for i in list_video_url]
+                add_to_playlist(playlist_name, list_video_url)
             return
 
         for url in list_video_url:
