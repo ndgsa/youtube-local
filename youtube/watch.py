@@ -366,13 +366,24 @@ def fetch_player_response(client, video_id):
 def fetch_watch_page_info(video_id, playlist_id, index):
     # bpctr=9999999999 will bypass are-you-sure dialogs for controversial
     # videos
-    url = f'https://m.youtube.com/watch?v={video_id}'
+    if settings.innertube_client_name not in ['web', 'web_downgraded', 'web_creator', 'web_embedded', 'web_remix', 'visionos', 'visionos_new']:
+        url = f'https://m.youtube.com/embed/{video_id}?bpctr=9999999999&has_verified=1'
+    else:
+        url = f'https://m.youtube.com/watch?v={video_id}&bpctr=9999999999&has_verified=1'
     if playlist_id:
         url += '&list=' + playlist_id
     if index:
         url += '&index=' + index
 
-    headers = util.generate_api_headers(use_visitor=True)
+    if settings.innertube_client_name in ['web', 'web_downgraded', 'web_creator', 'web_embedded', 'web_remix', 'visionos', 'visionos_new']:
+        headers = util.generate_api_headers(use_visitor=True, update_headers_with=(('User-Agent', util.INNERTUBE_CLIENTS['mweb']['INNERTUBE_CONTEXT']['client']['userAgent']),))
+    elif settings.innertube_client_name in ['tv_samsung']:
+        tv_s_client = util.INNERTUBE_CLIENTS[settings.innertube_client_name]['INNERTUBE_CONTEXT']['client']
+        ua = f"{tv_s_client['deviceMake']}/{tv_s_client['deviceModel']} {tv_s_client['userAgent']}"
+        headers = util.generate_api_headers(ua_platform='innertube', use_visitor=True, update_headers_with=(('User-Agent', ua),))
+        del headers['Content-Type'] # cause error
+    else:
+        headers = util.generate_api_headers(use_visitor=True)
 
     watch_page = util.fetch_url(url, headers=headers,
                                 debug_name='watch')
