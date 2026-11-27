@@ -203,6 +203,15 @@ For security reasons, enabling this is not recommended.''',
         'category': 'client',
     }),
 
+    ('yt_cookies_path', {
+        'type': str,
+        'default': '',
+        'label': 'Profile or cookies.txt path',
+        'comment': '''Profile or cookie.txt path stores cookies.''',
+        'category': 'client',
+        'hidden': True,
+    }),
+
     ('use_visitor_data', {
         'label': 'Use visitor data',
         'type': bool,
