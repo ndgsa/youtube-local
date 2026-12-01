@@ -972,7 +972,10 @@ def get_watch_page(video_id=None):
             'url': transcript_url
         })
 
-    chapters = parse_chapters(info['description'], info['duration'])
+    if settings.chapters_mode:
+        chapters = parse_chapters(info['description'], info['duration'])
+    else:
+        chapters = []
 
     if request.path.startswith('/embed') and settings.embed_page_mode:
         template_name = 'embed.html'
