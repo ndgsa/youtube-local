@@ -1366,7 +1366,7 @@ def generate_api_headers(ua_platform='innertube', client_name=None, use_visitor=
     return filter_dict(client_xhr_headers)
 
 ytcfg_endpoints_list = ['mweb', 'web', 'tv']
-ytcfg_re = re.compile(r'ytcfg\.set\((\{.+?\})\)')
+ytcfg_re = re.compile(r'ytcfg\.set\s*\(\s*({.+?})\s*\)\s*;')
 @cachetools.func.ttl_cache(maxsize=1, ttl=2*3600)
 def get_ytcfg(client):
     if not settings.use_ytcfg:
@@ -1430,6 +1430,9 @@ def get_ytcfg(client):
         data['INNERTUBE_CONTEXT'].pop('clickTracking', None)
 
     data['visitorData'] = multi_deep_get(data['INNERTUBE_CONTEXT'], ['client', 'visitorData'], default=None)
+    datasyncId = multi_deep_get(ytcfg, ['DATASYNC_ID'], ['responseContext', 'mainAppWebResponseContext', 'datasyncId'], default=None)
+    delegated_sid = multi_deep_get(ytcfg, ['DELEGATED_SESSION_ID'], default=None)
+    user_sid = multi_deep_get(ytcfg, ['USER_SESSION_ID'], default=None)
 
     data['INNERTUBE_API_KEY'] = multi_deep_get(ytcfg, ['INNERTUBE_API_KEY'], default=None)
 
