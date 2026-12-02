@@ -1365,7 +1365,7 @@ def generate_api_headers(ua_platform='innertube', client_name=None, use_visitor=
     client_xhr_headers = {**client_xhr_headers, **update_headers_with}
     return filter_dict(client_xhr_headers)
 
-ytcfg_endpoints_list = ['web', 'mweb', 'tv']
+ytcfg_endpoints_list = ['mweb', 'web', 'tv']
 ytcfg_re = re.compile(r'ytcfg\.set\((\{.+?\})\)')
 @cachetools.func.ttl_cache(maxsize=1, ttl=2*3600)
 def get_ytcfg(client):
@@ -1373,9 +1373,15 @@ def get_ytcfg(client):
         return {}
 
     yt_endpoint = {
-        'web': 'https://www.youtube.com',
         'mweb': 'https://m.youtube.com',
-        'tv': 'https://www.youtube.com/tv'
+        'web': 'https://www.youtube.com',
+        'web_safari': 'https://www.youtube.com',
+        'web_music': 'https://music.youtube.com',
+        'web_creator': 'https://studio.youtube.com',
+        # 'web_embedded': f'https://www.youtube.com/embed/{video_id}?html5=1',
+        'tv': 'https://www.youtube.com/tv',
+        'tv_downgraded': 'https://www.youtube.com/tv',
+        'tv_samsung': 'https://www.youtube.com/tv',
     }
 
     if client not in ytcfg_endpoints_list:
