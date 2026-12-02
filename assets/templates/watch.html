@@ -689,8 +689,8 @@ Reload without invidious (for usage of new identity button).</a>
 									<!-- {% set sorts = [('1', 'views'), ('6', 'duration'), ('2', 'oldest'), ('3', 'newest'), ('4', 'title'), ('5', 'author'),] %} -->
 									<!-- {% for sort_number, sort_name in sorts %} -->
 										<!-- {% set sort_tmp_parameters_dictionary = request.args.to_dict() %} -->
-										<!-- {% if ('http://127.0.0.1:' + settings.port_number|string + '/https://www.youtube.com/playlists/') in playlist['url'] and request.args.to_dict().get('playlists1') == None %} -->
-											<!-- {% set _ = sort_tmp_parameters_dictionary.__setitem__('playlists1', playlist['id']) %} -->
+										<!-- {% if ('http://127.0.0.1:' + settings.port_number|string + '/https://www.youtube.com/playlists/') in playlist['url'] and request.args.to_dict().get('local_list') == None %} -->
+											<!-- {% set _ = sort_tmp_parameters_dictionary.__setitem__('local_list', playlist['id']) %} -->
 										<!-- {% endif %} -->
 										<!-- {% set _ = sort_tmp_parameters_dictionary.__setitem__('sort1', sort_number) %} -->
 										<!-- <a class="sort-button-1" id="home-link" href="{{ '/https://www.youtube.com/watch?' + sort_tmp_parameters_dictionary|urlencode }}">{{ sort_name }}</a> -->
