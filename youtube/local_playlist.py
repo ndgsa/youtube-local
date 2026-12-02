@@ -1618,7 +1618,7 @@ def get_local_related_hidden_channels_page():
     )
 
 
-@yt_app.route('/playlists1/<playlist_name>', methods=['GET'])
+@yt_app.route('/local_list/<playlist_name>', methods=['GET'])
 def get_local_playlist_page1(playlist_name=None):
         videos, num_videos = get_local_playlist_videos(playlist_name, offset=0, amount=1000)
         response = yt_app.response_class(
@@ -1628,7 +1628,7 @@ def get_local_playlist_page1(playlist_name=None):
         return response
 
     # for the request
-    # response1 = urllib.request.urlopen(f'http://127.0.0.1:{settings.port_number}/https://www.youtube.com/playlists1/123')
+    # response1 = urllib.request.urlopen(f'http://127.0.0.1:{settings.port_number}/https://www.youtube.com/local_list/123')
     # data1 = json.load(response1)
     # print(data1)
 
@@ -1664,7 +1664,7 @@ def get_watch_page_local_playlist(playlist_local, video_id, amount=301):
     local_playlist['current_video_id_index'] = current_video_id_index
 
     for item_index, item in enumerate(local_playlist['items']):
-        item['url'] += '&playlists1=' + playlist_local
+        item['url'] += '&local_list=' + playlist_local
         if video_id == item['id']: local_playlist['current_index'] = item_index
 
     return local_playlist
