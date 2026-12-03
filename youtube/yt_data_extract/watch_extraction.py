@@ -399,6 +399,14 @@ def _extract_watch_info_mobile(top_level):
     related, _ = extract_items(response)
     info['related_videos'] = [extract_item_info(renderer) for renderer in related]
 
+    # likes
+    if info['playlist'] == None and info['like_count'] == None:
+        like_count = multi_deep_get(response, ['contents', 'singleColumnWatchNextResults', 'results', 'results', 'contents', 1, 'slimVideoMetadataSectionRenderer', 'contents', 1, 'compactifyVideoActionBarViewModel', 'buttons', 0, 'buttonViewModel', 'likeButtonViewModel', 'toggleButtonViewModel', 'toggleButtonViewModel', 'defaultButtonViewModel', 'buttonViewModel', 'accessibilityText'])
+        if isinstance(like_count, str) and like_count.lower() in ['like', 'like this video']:
+            info['like_count'] = None
+        elif isinstance(like_count, str) and len(like_count) > 0:
+            info['like_count'] = int(''.join(i for i in like_count if i.isdigit() or i in '-./\\')) # int(re.sub(r'\D', '', like_count))
+
     return info
 
 def _extract_watch_info_desktop(top_level):
@@ -458,7 +466,7 @@ def _extract_watch_info_desktop(top_level):
         liberal_dict_update(info, like_count)
 
         if isinstance(info['like_count'], str) and info['like_count'].lower() in ['like', 'like this video']:
-            info['like_count'] = 0
+            info['like_count'] = None
         # elif isinstance(info['like_count'], str) and len(info['like_count']) > 0:
             # info['like_count'] = int(''.join(i for i in info['like_count'] if i.isdigit() or i in '-./\\')) # int(re.sub(r'\D', '', info['like_count']))
 
