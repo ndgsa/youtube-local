@@ -589,6 +589,7 @@ def extract_item_info(item, additional_info={}):
             # 'LOCKUP_CONTENT_TYPE_ALBUM': ('playlist', 'playlist'),
             # 'LOCKUP_CONTENT_TYPE_PODCAST': ('playlist', 'podcast'),
             # 'LOCKUP_CONTENT_TYPE_SHOW': ('playlist', 'show'),
+            # 'LOCKUP_CONTENT_TYPE_COURSE': ('playlist', 'playlist'),
             # 'LOCKUP_CONTENT_TYPE_VIDEO': ('video', None),
             # 'LOCKUP_CONTENT_TYPE_CHANNEL': ('channel', None),
         # }
