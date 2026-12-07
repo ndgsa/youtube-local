@@ -787,6 +787,8 @@ def extract_watch_info(polymer_json):
     else:
         info.update(_extract_watch_info_desktop(top_level))
 
+    if info['like_count'] == 0: info['like_count'] = None
+
     # stuff from videoDetails. Use liberal_update to prioritize info from videoDetails over existing info
     vd = deep_get(top_level, 'playerResponse', 'videoDetails', default={})
     liberal_update(info, 'title',      extract_str(vd.get('title')))
