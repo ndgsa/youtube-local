@@ -89,6 +89,13 @@ def check_executable(runtime_path, runtime_name):
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL)
     except OSError: return None
+    is_qjs_ng = False
+    if runtime_path and (runtime_name in ['qjs']):
+        assert isinstance(stdout, str)
+        if ('QuickJS-ng' in stdout) or ('QuickJS' not in stdout):
+            version_re = SUPPORTED_RUNTIMES_DETECT_VERSION_RE.get('qjs-ng')
+            is_qjs_ng = True
+        ret = 0
     if not ret:
         assert isinstance(stdout, str)
         if version_re is None: version_re = r'version\s+([-0-9._a-zA-Z]+)'
@@ -96,7 +103,7 @@ def check_executable(runtime_path, runtime_name):
         if m:
             version = m.group(1)
             vt = []
-            for x in version.split('.'):
+            for x in version.replace('-', '.').split('.'):
                 try: v = int(x)
                 except (ValueError, TypeError, OverflowError): v = 0
                 vt.append(v)
@@ -106,7 +113,9 @@ def check_executable(runtime_path, runtime_name):
                 'path': runtime_path,
                 'version':version,
                 'version_tuple':vt,
-                'supported': vt >= SUPPORTED_RUNTIMES_MIN_SUPPORTED_VERSION[runtime_name],
+                'supported':
+                    vt >= SUPPORTED_RUNTIMES_MIN_SUPPORTED_VERSION[
+                    'qjs-ng' if is_qjs_ng else runtime_name],
             }
     return None
 
@@ -121,8 +130,8 @@ def get_js_runtime():
     return None
 
 SUPPORTED_RUNTIMES = ['node','deno']
-SUPPORTED_RUNTIMES_MIN_SUPPORTED_VERSION = {'node': (18, 0, 0), 'deno': (1, 22, 1), 'bun': (1, 0, 31), 'ejs': (0, 1, 1)}
-SUPPORTED_RUNTIMES_DETECT_VERSION_RE = {'node': r'^v(\S+)', 'deno': r'^deno (\S+)', 'bun': r'^(\S+)', 'ejs': r'^ejs (\S+)'}
+SUPPORTED_RUNTIMES_MIN_SUPPORTED_VERSION = {'node': (18, 0, 0), 'deno': (1, 22, 1), 'bun': (1, 0, 31), 'ejs': (0, 1, 1), 'qjs': (2025, 4, 26), 'qjs-ng': (0, 12, 0)}
+SUPPORTED_RUNTIMES_DETECT_VERSION_RE = {'node': r'^v(\S+)', 'deno': r'^deno (\S+)', 'bun': r'^(\S+)', 'ejs': r'^ejs (\S+)', 'qjs': r'^QuickJS(?:-ng)?\s+version\s+(\S+)', 'qjs-ng': r'^(\S+)'}
 g_js_runtime = get_js_runtime()
 
 def _run_js_runtime_bytes(js_file, requests, js_format="file"):
@@ -200,6 +209,7 @@ def _run_js_runtime_file(js_file, *args, js_format="file", response_format='json
         if 'deno' == js_runtime_name_from_path: cmd = [g_js_runtime, 'run', '--allow-run', '--allow-net', js_file, *args,]
         elif 'node' == js_runtime_name_from_path: cmd = [g_js_runtime, js_file, *args]
         elif 'bun' == js_runtime_name_from_path: raise NotImplementedError('Bun is not supported.')
+        elif 'qjs' == js_runtime_name_from_path: cmd = [g_js_runtime, '--script', js_file, *args]
         else: raise NotImplementedError(f'No js runtime with name "{js_runtime_name_from_path}" available.')
     else:
         js_runtime_name_from_path = os.path.basename(custom_runtime).replace('.EXE', '')
