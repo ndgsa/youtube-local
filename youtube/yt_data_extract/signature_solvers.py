@@ -291,9 +291,9 @@ def replace_n_s_signatures(info, decrypted_nsig, decrypted_ssig):
 
 
 
-ejs_version = '0.8.0'
-yt_solver_lib_sha256 = 'c55987fe697e5b9ee18830163f7af85327e9bb5c3e674b969d38c8d205eaa577'
-yt_solver_core_sha256 = '18da6ce0758b416e7ae645084f4f8801f9f9d59d6c477c05eaa0ff94ebd8cc00'
+ejs_version = '0.9.0'
+yt_solver_lib_sha256 = 'e6fe4b2737342acc9d89fa5f92d396327f70e4eb440502559dd10698db4eeb92'
+yt_solver_core_sha256 = '0d53402acfb7633a0cef0f7721a4c6afcaf535e69b9929b3735cd91d86b4d304'
 @cachetools.func.lru_cache(maxsize=1)
 def get_ejs():
     '''return ejs libraries path'''
