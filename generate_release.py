@@ -303,12 +303,12 @@ os.makedirs('./youtube-local/assets/other/js/_node/', exist_ok=True)
 # shutil.move(botGuard_name, r'./youtube-local/assets/other/js/pot/botGuard/vm/' + botGuard_name)
 
 os.makedirs('./youtube-local/assets/other/js/ejs/', exist_ok=True)
-ejs_version = '0.8.0'
+ejs_version = '0.9.0'
 yt_solver_lib_url = f"https://github.com/yt-dlp/ejs/releases/download/{ejs_version}/yt.solver.lib.min.js"
-yt_solver_lib_sha256 = 'c55987fe697e5b9ee18830163f7af85327e9bb5c3e674b969d38c8d205eaa577'
+yt_solver_lib_sha256 = 'e6fe4b2737342acc9d89fa5f92d396327f70e4eb440502559dd10698db4eeb92'
 yt_solver_lib_name = 'yt.solver.lib.min_' + ejs_version.replace('.', '') + '.js'
 yt_solver_core_url = f"https://github.com/yt-dlp/ejs/releases/download/{ejs_version}/yt.solver.core.min.js"
-yt_solver_core_sha256 = '18da6ce0758b416e7ae645084f4f8801f9f9d59d6c477c05eaa0ff94ebd8cc00'
+yt_solver_core_sha256 = '0d53402acfb7633a0cef0f7721a4c6afcaf535e69b9929b3735cd91d86b4d304'
 yt_solver_core_name = 'yt.solver.core.min_' + ejs_version.replace('.', '') + '.js'
 download_if_not_exists(yt_solver_lib_name, yt_solver_lib_url, sha256=yt_solver_lib_sha256)
 download_if_not_exists(yt_solver_core_name, yt_solver_core_url, sha256=yt_solver_core_sha256)
