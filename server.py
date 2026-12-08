@@ -61,6 +61,9 @@ def remove_hop_by_hop_headers(response):
     for header in headers_to_remove:
         del response.headers[header]
 
+# if 403 error occour it decrements variable twice
+g_visitorData_regenerate_retries = 0
+
 def proxy_site(env, start_response, video=False):
     send_headers = util.generate_api_headers(ua_platform='custom_1', update_headers_with=(('Accept-Language', None),('Origin', None),('Accept-language', 'en-US'),))
 
@@ -162,6 +165,11 @@ def proxy_site(env, start_response, video=False):
         if response.status >= 400:
             print('Error: Youtube returned "%d %s" while routing %s' % (
                 response.status, response.reason, url.split('?')[0]))
+            global g_visitorData_regenerate_retries
+            if f'{response.status} {response.reason}' == '403 Forbidden' and 'googlevideo.com/videoplayback' in url.split('?')[0] and g_visitorData_regenerate_retries > 0:
+                util.reset_visitor_data_po_token()
+                print('Reset visitor_data and po_token!')
+                g_visitorData_regenerate_retries = g_visitorData_regenerate_retries - 1
 
         total_received = 0
         retry = False
