@@ -366,6 +366,8 @@ def solver1(info):
     def decrypt_nsig_ssig(info, yt_solver_lib_file, yt_solver_core_file, n_sig_list, s_sig_list):
         '''return error string, or set of 2 dict if no errors'''
 
+        versiontuple = lambda version_string: tuple(map(int, (version_string.split("."))))
+
         js_dir = os.path.join(settings.other_dir, 'js')
         if not os.path.isdir(js_dir): os.makedirs(js_dir)
         preprocessed_js_file = os.path.join(settings.players_cache_dir, 'iframe_api_base_' + info.get('player_version') + '_preprocessed' + '.js')
@@ -389,11 +391,28 @@ def solver1(info):
                 'requests': requests,
                 'output_preprocessed': True, # if True then returns preprocessed player javascript code
             }
-            jscode = f'''{_lib_script_code}
+            if versiontuple(ejs_version) < versiontuple('0.9.0'):
+                jscode = f'''{_lib_script_code}
 Object.assign(globalThis, lib);
 {_core_script_code}
-var result = jsc({json.dumps(data)});
-console.log(JSON.stringify(result));
+var g_jsc_result_1 = jsc({json.dumps(data)});
+console.log(JSON.stringify(g_jsc_result_1));
+'''
+            else:
+                jscode = f'''{_lib_script_code}
+function require(name) {{
+  const result = (lib?.lib ?? lib)[name];
+  if (!result) {{
+    throw `Missing library: ${{name}}`;
+  }}
+  return result;
+}}
+if (typeof structuredClone !== "function") {{
+  function structuredClone(x) {{ return JSON.parse(JSON.stringify(x)); }}
+}}
+{_core_script_code}
+var g_jsc_result_1 = jsc.default({json.dumps(data)});
+console.log(JSON.stringify(g_jsc_result_1));
 '''
             with open(preprocessed_js_file, 'w', encoding="utf-8") as f: f.write(jscode)
         else:
@@ -416,11 +435,28 @@ console.log(JSON.stringify(result));
 
         if not preprocessed:
             data = {'type': 'preprocessed', 'preprocessed_player': output.get('preprocessed_player'), 'requests': requests,}
-            jscode = f'''{_lib_script_code}
+            if versiontuple(ejs_version) < versiontuple('0.9.0'):
+                jscode = f'''{_lib_script_code}
 Object.assign(globalThis, lib);
 {_core_script_code}
-var result = jsc({json.dumps(data)});
-console.log(JSON.stringify(result));
+var g_jsc_result_1 = jsc({json.dumps(data)});
+console.log(JSON.stringify(g_jsc_result_1));
+'''
+            else:
+                jscode = f'''{_lib_script_code}
+function require(name) {{
+  const result = (lib?.lib ?? lib)[name];
+  if (!result) {{
+    throw `Missing library: ${{name}}`;
+  }}
+  return result;
+}}
+if (typeof structuredClone !== "function") {{
+  function structuredClone(x) {{ return JSON.parse(JSON.stringify(x)); }}
+}}
+{_core_script_code}
+var g_jsc_result_1 = jsc.default({json.dumps(data)});
+console.log(JSON.stringify(g_jsc_result_1));
 '''
             with open(preprocessed_js_file, 'w', encoding="utf-8") as f: f.write(jscode)
             print("n_sig_decrypt: Write preprocessed_player to file")
