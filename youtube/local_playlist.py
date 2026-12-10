@@ -1226,7 +1226,10 @@ def import_slow(playlist_name, request, list_video_ids):
 
             if is_custom_type_playlist_name(playlist_name, 'no_hidden_channels'):
                 for key in ('approx_view_count', 'time_published'):
-                    if key in item: video_info[key] = info[key]
+                    if key in info: video_info[key] = info[key]
+                    if key == 'approx_view_count' and info.get(key) in [None, '', 0, '0']:
+                        if info.get('view_count') not in [None, '', 0, '0']:
+                            video_info['approx_view_count'] = info['view_count']
 
             print(f"Add video '{video_id}' to playlist '{playlist_name}' with success.")
             add_to_playlist(playlist_name, [json.dumps(video_info)])
@@ -1291,7 +1294,10 @@ def import_faster_with_ip_ban1(playlist_name, request, list_video_ids):
 
                 if is_custom_type_playlist_name(playlist_name, 'no_hidden_channels'):
                     for key in ('approx_view_count', 'time_published'):
-                        if key in item: video_info[key] = info[key]
+                        if key in info: video_info[key] = info[key]
+                        if key == 'approx_view_count' and info.get(key) in [None, '', 0, '0']:
+                            if info.get('view_count') not in [None, '', 0, '0']:
+                                video_info['approx_view_count'] = info['view_count']
 
                 print(f"Add video '{video_id}' to playlist '{playlist_name}' with success.")
                 tmp.append(json.dumps(video_info))
