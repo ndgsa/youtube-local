@@ -1715,6 +1715,50 @@ def get_player_base_js(player_version, player_url, player_name, headers=None): #
     return base_js
 
 
+def get_visitor_data_from_api(client_name):
+    origin = 'https://youtubei.googleapis.com'
+    client = INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client']
+    data = {
+        # 'videoId': video_id,
+        # 'contentCheckOk': True,
+        # 'racyCheckOk': True,
+        "request": {
+            "internalExperimentFlags": [],
+            "useSsl": True,
+        },
+        "user": {
+            "lockedSafetyMode": False,
+        },
+    }
+    payload = {
+        'context': {
+            'client': {
+                'hl': 'en',
+                'gl': 'US',
+                'clientName': client['clientName'],
+                'clientVersion': client['clientVersion'],
+                "utcOffsetMinutes": 0,
+            },
+        },
+        **data,
+    }
+    headers=(
+        ('Content-Type', 'application/json'),
+        ('X-Goog-Api-Format-Version', '2'),
+        ('User-Agent', client.get('userAgent') or get_user_agent('mobile')),
+        ('Accept-Language', 'en-US,en;q=0.5'),
+        ('X-Origin', origin),
+        ('Referer', origin + '/'),
+    )
+    content = fetch_url(
+        origin + '/youtubei/v1/visitor_id?prettyPrint=false',
+        headers=headers, data=json.dumps(payload),
+        report_text='Getting visitor_id endpoint',
+    )
+    content = json.loads(content.decode('utf-8'))
+    return (content.get('responseContext') or {}).get('visitorData')
+
+
 visitor_data_re = re.compile(r'''"visitorData":\s*?"(.+?)"''')
 @cachetools.func.ttl_cache(maxsize=1, ttl=2*3600)
 def get_visitor_data_from_homepage():
