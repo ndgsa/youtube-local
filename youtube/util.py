@@ -1759,17 +1759,103 @@ def get_visitor_data_from_api(client_name):
     return (content.get('responseContext') or {}).get('visitorData')
 
 
+def is_valid_visitor_data(visitor_data, videoId, client_name):
+    origin = 'https://www.youtube.com'
+    client = INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client']
+    data = {
+        'videoId': videoId,
+        'contentCheckOk': True,
+        'racyCheckOk': True,
+        "request": {
+            "internalExperimentFlags": [],
+            "useSsl": True,
+        },
+        "user": {
+            "lockedSafetyMode": False,
+        },
+    }
+    payload = {
+        'context': {
+            'client': {
+                'hl': 'en',
+                'gl': 'US',
+                'clientName': client['clientName'],
+                'clientVersion': client['clientVersion'],
+                'userAgent': client.get('userAgent') or get_user_agent('mobile'),
+                'osName': client.get('osName', ''),
+                'osVersion': client.get('osVersion', ''),
+                "utcOffsetMinutes": 0,
+            },
+        },
+        **data,
+    }
+    headers = {
+        'Accept': '*/*',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Content-Type': 'application/json',
+        'X-Goog-Visitor-Id': visitor_data,
+        'X-YouTube-Client-Name': str(INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT_CLIENT_NAME']),
+        'X-YouTube-Client-Version': client['clientVersion'],
+        'X-YouTube-Api-Format-Version': '1',
+        'User-Agent': client.get('userAgent') or get_user_agent('mobile'),
+        'Origin': origin,
+        # 'X-Origin': origin,
+        # 'Referer': origin + '/',
+    }
+    content = fetch_url(
+        origin + '/youtubei/v1/player?prettyPrint=false',
+        data=json.dumps(payload), headers=headers)
+    content = json.loads(content.decode('utf-8'))
+    from youtube.yt_data_extract import multi_deep_get
+    formats = multi_deep_get(content, ['streamingData', 'formats'], default=[])
+    playability_status = multi_deep_get(content, ['playabilityStatus', 'status'])
+    # for format in formats:
+        # if format['itag'] == 18: return True
+    if playability_status == 'OK': return True
+
+    # if good_visitor == False:
+        # headers = generate_api_headers(update_headers_with=(('User-Agent', INNERTUBE_CLIENTS['mweb_new']['INNERTUBE_CONTEXT']['client']['userAgent']), ('X-Goog-Visitor-Id', visitor_data),))
+        # content = fetch_url(
+            # f'https://m.youtube.com/watch?bpctr=9999999999&has_verified=1&hl=hl&gl=gl&v={videoId}',
+            # headers=headers
+        # ).decode('utf-8')
+        # visitor_data_watch_match = re.search(r'''"VISITOR_DATA":"([^"]+)"''', content)
+        # if visitor_data_watch_match: visitor_data = visitor_data_watch_match.group(1)
+        # else:
+            # ytcfg_search = re.search(ytcfg_re, watch_html)
+            # if ytcfg_search:
+                # ytcfg_str = ytcfg_search.group(1)
+                # ytcfg = json.loads(ytcfg_str)
+                # from youtube.yt_data_extract import multi_deep_get
+                # visitor_data = multi_deep_get(ytcfg, ['INNERTUBE_CONTEXT', 'client', 'visitorData'], default=None)
+
+    return False
+
+
 visitor_data_re = re.compile(r'''"visitorData":\s*?"(.+?)"''')
 @cachetools.func.ttl_cache(maxsize=1, ttl=2*3600)
 def get_visitor_data_from_homepage():
     visitor_data = None
-    yt_resp = fetch_url(
-        'https://www.youtube.com',
-        headers={'User-Agent': get_user_agent('mobile')},
-        report_text='Getting youtube homepage'
-    )
-    visitor_data_match = re.search(visitor_data_re, yt_resp.decode())
-    if visitor_data_match: visitor_data = visitor_data_match.group(1)
+    client_name = settings.innertube_client_name
+    videoId = get_random_popular_videoId()
+    retries = 1
+    while retries > 0:
+        # visitor_data = get_visitor_data_from_api(client_name)
+        if visitor_data == None:
+            yt_resp = fetch_url(
+                'https://www.youtube.com',
+                headers={'User-Agent': get_user_agent('mobile')},
+                report_text='Getting youtube homepage'
+            )
+            visitor_data_match = re.search(visitor_data_re, yt_resp.decode())
+            if visitor_data_match: visitor_data = visitor_data_match.group(1)
+        if visitor_data:
+            # tv type clients and mweb client fail this check
+            if is_valid_visitor_data(visitor_data, videoId, client_name): break
+            else: print('Invalid visitorData. Trying to generate new visitorData!')
+        else: break
+        retries -= 1
+        time.sleep(2)
     return visitor_data
 
 @cachetools.func.ttl_cache(maxsize=3, ttl=12*3600)
