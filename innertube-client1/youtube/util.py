@@ -1941,3 +1941,13 @@ def set_z_data_cache(key, value):
         return value
     dummy_func_using_same_cache(key)
 
+
+def get_random_popular_videoId():
+    import random
+    popular_videos = [
+        '60ItHLz5WEA', 'uelHwf8o7_U', 'pXRviuL6vMY', 'k85mRPqvMbE', 'hT_nvWreIhg', '9bZkp7q19f0',
+        'JGwWNGJdvx8', 'djV11Xbc914', '1G4isv_Fylg', '8sgycukafqQ', 'ScNNfyq3d_w', 'WNeLUngb-Xg',
+    ]
+    videoId = random.choice(popular_videos)
+    return videoId
+
