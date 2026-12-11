@@ -499,7 +499,7 @@ Defaults to -1, which means no default value is forced and the browser will set 
     ('prefer_uni_sources', {
         'label': 'Use integrated sources',
         'type': int,
-        'default': 1,
+        'default': 0,
         'comment': '',
         'options': [
             (0, 'Prefer not'),
