@@ -1473,6 +1473,7 @@ def get_player_version_(headers, video_id):
     if not os.path.isfile(player_version_cache):
         iframe_api = 'https://www.youtube.com/iframe_api'
         iframe_dump = 'iframe_dump_'+video_id+'.js'
+        if not headers: headers = generate_api_headers()
         iframe_response = fetch_url(iframe_api + '?videoId=' + video_id, headers=headers, report_text='Downloading iframe_api js', debug_name=iframe_dump)
         player_version_search = re.search(player_version_re, iframe_response.decode("utf-8"))
 
