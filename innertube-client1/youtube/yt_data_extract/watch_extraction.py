@@ -528,6 +528,12 @@ def _extract_formats(info, player_response):
     streaming_data = player_response.get('streamingData', {})
     yt_formats = streaming_data.get('formats', []) + streaming_data.get('adaptiveFormats', [])
 
+    # preserve itag 18
+    yt_fmt_18 = None
+    for yt_fmt in info.get('formats', []):
+        if yt_fmt.get('itag') in [18]:
+            yt_fmt_18 = yt_fmt
+
     info['formats'] = []
     # because we may retry the extract_formats with a different player_response
     # so keep what we have
@@ -614,6 +620,15 @@ def _extract_formats(info, player_response):
             urllib.parse.parse_qs(query_string), 'ip', 0)
     else:
         info['ip_address'] = None
+
+    # preserve itag 18
+    yt_fmt_18_found = False
+    for yt_fmt in info['formats']:
+        if yt_fmt.get('itag') in [18]: yt_fmt_18_found = True
+    if not yt_fmt_18_found and yt_fmt_18:
+        if info['__client_name'] not in ['ios', 'ipados', 'visionos', 'visionos_new', 'ios_producer']:
+            info['formats'].append(yt_fmt_18)
+
 
 hls_regex = re.compile(r'[\w_-]+=(?:"[^"]+"|[^",]+),')
 def extract_hls_formats(hls_manifest):
