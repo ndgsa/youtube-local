@@ -1776,6 +1776,28 @@ def get_visitor_data_from_api(client_name):
     return (content.get('responseContext') or {}).get('visitorData')
 
 
+def get_visitor_data_from_watch_html(visitor_data=None, videoId="", client_name='mweb'):
+    headers = generate_api_headers(update_headers_with=(
+        ('User-Agent', INNERTUBE_CLIENTS[client_name]['INNERTUBE_CONTEXT']['client']['userAgent']),
+        ('X-Goog-Visitor-Id', visitor_data),
+    ))
+    watch_html = fetch_url(
+        f'https://m.youtube.com/watch?bpctr=9999999999&has_verified=1&hl=hl&gl=gl&v={videoId}',
+        headers=headers
+    ).decode('utf-8')
+
+    visitor_data_watch_match = re.search(r'''"VISITOR_DATA":"([^"]+)"''', watch_html)
+    if visitor_data_watch_match: visitor_data = visitor_data_watch_match.group(1)
+    else:
+        ytcfg_search = re.search(ytcfg_re, watch_html)
+        if ytcfg_search:
+            ytcfg_str = ytcfg_search.group(1)
+            ytcfg = json.loads(ytcfg_str)
+            from youtube.yt_data_extract import multi_deep_get
+            visitor_data = multi_deep_get(ytcfg, ['INNERTUBE_CONTEXT', 'client', 'visitorData'], default=None)
+    return visitor_data
+
+
 visitor_data_re = re.compile(r'''"visitorData":\s*?"(.+?)"''')
 @cachetools.func.ttl_cache(maxsize=1, ttl=2*3600)
 def get_visitor_data_from_homepage():
