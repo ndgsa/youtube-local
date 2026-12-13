@@ -1318,6 +1318,20 @@ INNERTUBE_CLIENTS = {
         'INNERTUBE_CONTEXT_CLIENT_NAME': 91,
         'REQUIRE_JS_PLAYER': False,
     },
+    'android_kids': {
+        'INNERTUBE_CONTEXT': {
+            'client': {
+                'clientName': 'ANDROID_KIDS',
+                'clientVersion': '7.36.1',
+                'userAgent': 'com.google.android.apps.youtube.kids/7.36.1 (Linux; U; Android 11) gzip',
+                'osName': 'Android',
+                'osVersion': '11',
+                "androidSdkVersion": 30,
+            },
+        },
+        'INNERTUBE_CONTEXT_CLIENT_NAME': 18,
+        'REQUIRE_JS_PLAYER': False,
+    },
 
 }
 
