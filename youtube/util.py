@@ -599,6 +599,23 @@ class RateLimitedQueue(gevent.queue.Queue):
 
 
 
+class StreamUrlError(Exception): pass
+
+def check_stream_url(client_name, url):
+    '''Request first bytes and check if video stream url is valid'''
+    client, innertube = get_innertube_client(client_name=client_name)
+    try:
+        response, cleanup = fetch_url_response(
+            url, (('Range', 'bytes=0-0'), ('User-Agent', innertube['INNERTUBE_CONTEXT']['client']['userAgent'])))
+    except Exception as e:
+        raise StreamUrlError('Couldn\'t reach the video stream: ' + str(e))
+    status = response.status
+    cleanup(response)
+    if status not in (200, 206):
+        raise StreamUrlError('YouTube refused the decoded video stream (error %d)' % status)
+
+
+
 def download_thumbnail(save_directory, video_id):
     url = "https://i.ytimg.com/vi/" + video_id + "/mqdefault.jpg"
     save_location = os.path.join(save_directory, video_id + ".jpg")
