@@ -517,6 +517,18 @@ def extract_item_info(item, additional_info={}):
                     info['view_count'] = 0
                     info['approx_view_count'] = '0'
 
+        metadataParts = multi_deep_get(item, ['overlayMetadata', 'secondRow', 'metadataParts'], default=[])
+
+        if info.get('approx_view_count', None) == None and isinstance(metadataParts, list):
+            for metadataPart in metadataParts:
+                secondRow_view_count = multi_deep_get(metadataPart, ['text', 'content'], default='')
+                if 'view' in secondRow_view_count:
+                    view_count_many = re.search(r'(\d+[,.]*\d*K{0,1}M{0,1}B{0,1})(?: views{0,1})*', secondRow_view_count)
+                    if view_count_many:
+                        view_count = str(extract_approx_int(view_count_many.group(1)))
+                        if view_count.isdigit(): conservative_update(info, 'view_count', int(view_count))
+                        info['approx_view_count'] = view_count
+
         if info.get('approx_view_count', None) == None:
             # info['approx_view_count'] = '0'
 
