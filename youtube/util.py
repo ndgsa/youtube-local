@@ -63,7 +63,7 @@ import urllib3.contrib.socks
 URL_ORIGIN = "/https://www.youtube.com"
 
 # re-use connectios
-MAX_CONNECTIONS_PER_HOST = 3
+MAX_CONNECTIONS_PER_HOST = 1
 
 
 class PoolManager:
