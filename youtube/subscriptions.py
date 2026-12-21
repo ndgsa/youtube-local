@@ -457,7 +457,7 @@ def _get_atoma_feed(channel_id):
         # 404 is expected for terminated channels
         if e.code in ('404', '429'):
             return ''
-        if e.code == '502':
+        if e.code in ('502', '503'):
             return str(e)
         raise
 
