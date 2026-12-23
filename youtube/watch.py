@@ -350,8 +350,8 @@ def fetch_player_response(client, video_id):
         'videoId': video_id,
     }
     if settings.allow_age_restricted_content:
-        api_data['racyCheckOk'] = 'true'
-        api_data['contentCheckOk'] = 'true'
+        api_data['racyCheckOk'] = True
+        api_data['contentCheckOk'] = True
     return util.call_youtube_api(client, 'player', api_data)
 
 def fetch_watch_page_info(video_id, playlist_id, index):
