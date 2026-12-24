@@ -1206,6 +1206,45 @@ def generate_api_headers(ua_platform='innertube', client_name=None, use_visitor=
     client_xhr_headers = {**client_xhr_headers, **update_headers_with}
     return filter_dict(client_xhr_headers)
 
+def generate_cookie_auth_headers(client_name, origin):
+    headers = {}
+    ytcfg = get_ytcfg_data(client_name)
+    _, innertube = get_innertube_client(client_name=client_name)
+
+    headers['Content-Type'] = 'application/json'
+    headers['User-Agent'] = innertube['INNERTUBE_CONTEXT']['client']['userAgent']
+    headers['X-YouTube-Client-Name'] = str(innertube['INNERTUBE_CONTEXT_CLIENT_NAME'])
+    headers['X-YouTube-Client-Version'] = innertube['INNERTUBE_CONTEXT']['client']['clientVersion']
+    headers['Origin'] = origin
+
+    if ytcfg.get('visitorData'):
+        headers['X-Goog-Visitor-Id'] = ytcfg.get('visitorData', None)
+
+    if ytcfg.get('delegatedSessionId'):
+        headers['X-Goog-PageId'] = ytcfg.get('delegatedSessionId')
+    if ytcfg.get('delegatedSessionId') or ytcfg.get('sessionIndex') is not None:
+        headers['X-Goog-AuthUser'] = ytcfg.get('sessionIndex') if ytcfg.get('sessionIndex') is not None else 0
+
+    import youtube.cookies as cookies_module
+    cookies = cookies_module.get_cookies() if cookies_module.is_set_up() else {}
+    # special_cookies = []
+    # for name, value in cookies.items():
+        # if name in ["__Secure-YNID", "__Secure-ROLLOUT_TOKEN", "VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA", "PREF"]:
+            # special_cookies.append(name + '=' + value)
+    # headers['Cookie'] = '; '.join(special_cookies) # '; '.join(name + '=' + value for name, value in cookies.items())
+    auth = cookies_module.auth_header(cookies, origin=origin, user_session_id=ytcfg.get('userSessionId'))
+    if auth is not None:
+        if headers.get('X-Goog-AuthUser') == None: headers['X-Goog-AuthUser'] = 0
+        headers['Authorization'] = auth
+        headers['X-Origin'] = origin
+
+    _, _, _, has_login_info = cookies_module.get_sid_cookies(cookies)
+    if ytcfg.get('loggedIn') == True or has_login_info:
+        headers['X-Youtube-Bootstrap-Logged-In'] = 'true'
+
+    return headers
+
+
 def get_visitor_data():
     visitor_data = None
     visitor_data_cache = os.path.join(settings.data_dir, 'visitorData.txt')
