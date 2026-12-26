@@ -338,6 +338,10 @@ def extract_info(video_id, use_invidious, playlist_id=None, index=None):
     info['__client_name'] = client
     yt_data_extract.update_with_new_urls(info, player_response)
 
+    # missing keys
+    for missing in ['age_restricted', 'player_urls_missing', 'live']:
+        if missing not in info: info[missing] = False
+
     # Age restricted video, retry
     if not settings.allow_age_restricted_content:
         if info.get('age_restricted'):
