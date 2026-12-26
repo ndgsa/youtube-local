@@ -263,10 +263,13 @@ def get_subtitle_sources(info):
     if not yt_data_extract.captions_available(info):
         return []
     pref_lang = settings.subtitles_language
-    native_video_lang = None
-    if info['automatic_caption_languages']:
-        native_video_lang = info['automatic_caption_languages'][0]
-        pref_lang = native_video_lang # pref_lang gives error
+    native_video_lang = next(iter(info['automatic_caption_languages']), None)
+
+    if native_video_lang and not lang_eq(native_video_lang, pref_lang):
+        if len(info['automatic_caption_languages']) > 1:
+            if lang_in(pref_lang+'_asr', list(info['_caption_track_urls'].keys())):
+                native_video_lang = pref_lang
+            else: pref_lang = native_video_lang # pref_lang gives error
 
     highest_fidelity_is_manual = False
 
@@ -288,7 +291,8 @@ def get_subtitle_sources(info):
             and not lang_in(pref_lang, info['manual_caption_languages'])):
         # native_video_lang (Automatic) -> pref_lang
         if native_video_lang and not lang_eq(pref_lang, native_video_lang):
-            sources.append(make_caption_src(info, native_video_lang, auto=True, trans_lang=pref_lang))
+            if not lang_in(pref_lang+'_asr', list(info['_caption_track_urls'].keys())): pass
+            else: sources.append(make_caption_src(info, native_video_lang, auto=True, trans_lang=pref_lang))
 
         # foreign_langs (Manual) -> pref_lang
         for lang in info['manual_caption_languages']:
@@ -308,6 +312,9 @@ def get_subtitle_sources(info):
         sources.append(make_caption_src(info, equiv_lang_in(pref_lang, info['manual_caption_languages'])))
         highest_fidelity_is_manual = True
 
+    if sources and not any(s['srclang'].startswith('en') for s in sources) and lang_in('en_asr', list(info['_caption_track_urls'].keys())):
+        sources.insert(1, make_caption_src(info, 'en', auto=True))
+
     if sources and sources[-1]['srclang'] == pref_lang:
         # set as on by default since it's manual a default-on subtitles mode is in settings
         if highest_fidelity_is_manual and settings.subtitles_mode > 0:
@@ -318,6 +325,8 @@ def get_subtitle_sources(info):
 
     if len(sources) == 0:
         assert len(info['automatic_caption_languages']) == 0 and len(info['manual_caption_languages']) == 0
+
+    sources.reverse()
 
     return sources
 
