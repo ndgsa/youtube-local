@@ -433,6 +433,13 @@ def extract_info(video_id, use_invidious, playlist_id=None, index=None):
     for missing in ['age_restricted', 'player_urls_missing', 'live']:
         if missing not in info: info[missing] = False
 
+    # skip requesting new player data
+    if info['formats']:
+        info['player_urls_missing'] = info['age_restricted'] = False
+        info['playability_error'] = ''
+    if info.get('is_deleted'):
+        info['player_urls_missing'] = info['age_restricted'] = False
+
     is_bot_video = False
     cookie_client = 'tv_samsung'
     # Age restricted video or confirm this isn't a bot, retry
