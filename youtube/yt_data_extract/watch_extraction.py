@@ -843,6 +843,33 @@ def extract_watch_info(polymer_json):
             comment_count = extract_str(c_c_render.get('contextualInfo', ''))
             if comment_count.isdigit(): info['comment_count'] = comment_count
 
+    # special case when visitorData not available or generated for another client
+    if not vd and not mf and not info['title'] and not info['author'] and not info['author_id']:
+        videoMetadata = multi_deep_get(top_level, ['response', 'contents', 'singleColumnWatchNextResults', 'results', 'results', 'contents', 1, 'slimVideoMetadataSectionRenderer', 'contents', 0, 'videoMetadataViewModel'], default={})
+        if videoMetadata:
+            info['title'] = info['title'] or extract_str(multi_deep_get(videoMetadata, ['title', 'content']))
+            # info['view_count'] = info['view_count'] or extract_int(extract_str(multi_deep_get(videoMetadata, ['videoSubtitle', 'videoSubtitleViewModel', 'viewCount', 'content'])))
+        videoDescription = multi_deep_get(top_level, ['response', 'engagementPanels', 2, 'engagementPanelSectionListRenderer', 'content', 'structuredDescriptionContentRenderer', 'items', 1, 'videoDescriptionHeaderRenderer'], default={})
+        if videoDescription:
+            info['author_id'] = info['author_id'] or multi_deep_get(videoDescription, ['channelNavigationEndpoint', 'browseEndpoint', 'browseId'])
+            info['author'] = info['author'] or extract_str(videoDescription.get('channel'))
+            info['author_url'] = info['author_url'] or ('https://www.youtube.com/channel/' + info['author_id'] if info['author_id'] else None)
+            info['time_published'] = info['time_published'] or extract_date(extract_str(videoDescription.get('publishDate', '')).replace('Premiered', ''))
+            info['view_count'] = info['view_count'] or extract_int(extract_str(videoDescription.get('views')))
+        info['description'] = info['description'] or multi_deep_get(top_level,
+            ['response', 'engagementPanels', 2, 'engagementPanelSectionListRenderer', 'content', 'structuredDescriptionContentRenderer', 'items', 2, 'expandableVideoDescriptionBodyRenderer', 'attributedDescriptionBodyText', 'content'],
+            ['response', 'engagementPanels', 2, 'engagementPanelSectionListRenderer', 'content', 'structuredDescriptionContentRenderer', 'items', 2, 'expandableVideoDescriptionBodyRenderer', 'colorSampledDescriptionBodyText', 'content'])
+        info['tags'] = info['tags'] or multi_deep_get(top_level,
+            ['response', 'contents', 'singleColumnWatchNextResults', 'results', 'results', 'contents', 1, 'slimVideoMetadataSectionRenderer', 'contents', 0, 'videoMetadataViewModel', 'videoSubtitle', 'videoSubtitleViewModel', 'badgesTextData', 'text'],
+            ['response', 'contents', 'singleColumnWatchNextResults', 'results', 'results', 'contents', 1, 'slimVideoMetadataSectionRenderer', 'contents', 0, 'videoMetadataViewModel', 'videoSubtitle', 'videoSubtitleViewModel', 'badgesTextData', 'a11yText'],
+            default=[])
+        related = multi_deep_get(top_level,
+            ['response', 'playerOverlays', 'playerOverlayRenderer', 'endScreen', 'watchNextEndScreenRenderer', 'results'],
+            ['response', 'contents', 'singleColumnWatchNextResults', 'results', 'results', 'contents', 3, 'itemSectionRenderer', 'contents'],
+            default=[])
+        if related and (('videoWithContextRenderer' in related[0]) or ('endScreenVideoRenderer' in related[0])):
+            info['related_videos'] = info['related_videos'] or [extract_item_info(renderer) for renderer in related if not 'continuationItemRenderer' in renderer]
+
     return info
 
 single_char_codes = {
