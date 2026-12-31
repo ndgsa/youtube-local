@@ -1338,6 +1338,57 @@ INNERTUBE_CLIENTS = {
 
 }
 
+
+def check_innertube_clients():
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    from youtube.yt_data_extract import update_with_new_urls, multi_get
+
+    def check_api(*args):
+        time.sleep(2)
+        try:
+            api_result = call_youtube_api(*args)
+        except FetchError as e:
+            api_result = json.dumps({
+                'playability_status': 'FAILED',
+                'playability_error': str(e),
+            })
+        return args[0], api_result
+
+    api = 'player'
+    data = {
+        'videoId': get_random_popular_videoId(),
+        'contentCheckOk': True,
+        'racyCheckOk': True,
+    }
+
+    print('Checking InnerTube clients...')
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        innertube_futures = [pool.submit(check_api, c, api, data) for c in list(INNERTUBE_CLIENTS.keys())]
+        innertube_results = [f.result() for f in as_completed(innertube_futures)]
+
+    info_list = []
+    for result in innertube_results:
+        c_name, player_response = result
+        info = {}
+        info['player_urls_missing'] = info['age_restricted'] = False
+        info['playability_error'] = info['playability_status'] = ''
+        update_with_new_urls(info, player_response)
+        streaming_data = (json.loads(player_response) or {}).get('streamingData', {})
+        yt_formats = streaming_data.get('formats', []) + streaming_data.get('adaptiveFormats', [])
+        itags = []
+        for fmt in yt_formats:
+            if fmt.get('itag') \
+            and (fmt.get('url') \
+            or dict(urllib.parse.parse_qsl(multi_get(fmt, 'cipher', 'signatureCipher', default=''))).get('url')):
+                itags.append(fmt.get('itag'))
+        info_list.append({c_name: {
+                'playability_status': 'OK' if not info['playability_status'] else info['playability_status'],
+                'playability_error': None if not info['playability_error'] else info['playability_error'],
+                'available_itags': itags,}})
+
+    return info_list
+
+
 @cachetools.func.lru_cache(maxsize=20)
 def get_innertube_client(client_name=None, is_authenticated=False):
     client_name = client_name or settings.innertube_client_name
