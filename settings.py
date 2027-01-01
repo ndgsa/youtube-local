@@ -66,6 +66,24 @@ SETTINGS_INFO = collections.OrderedDict([
         'category': 'network',
     }),
 
+    ('invidious_api_mirrors', {
+        'label': 'Invidious api mirrors',
+        'type': str,
+        'default': '',
+        'comment': '''Use api mirros to get player response. Provided urls must be as url1;url2;url3''',
+        'category': 'network',
+        'hidden': True,
+    }),
+
+    ('piped_api_mirrors', {
+        'label': 'Piped api mirrors',
+        'type': str,
+        'default': '',
+        'comment': '''Use api mirros to get player response. Provided urls must be as url1;url2;url3''',
+        'category': 'network',
+        'hidden': True,
+    }),
+
     ('allow_foreign_addresses', {
         'type': bool,
         'default': False,

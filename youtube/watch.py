@@ -5,6 +5,7 @@ import settings
 from youtube.innertube_caption import get_caption_json_resp, webvtt_from_caption_data
 from youtube.chapters import parse_chapters
 import youtube.cookies as cookies_module
+from youtube import mirrors as ytmirrors
 
 from flask import request
 import flask
@@ -453,7 +454,18 @@ def extract_info(video_id, use_invidious, playlist_id=None, index=None):
                 print('Age restricted video, retrying')
             else:
                 print('Player urls missing, retrying')
-            if cookies_module.is_set_up():
+            if info.get('allowed_countries') and info.get('is_geo_restricted'):
+                print('Video is restricted for your region.')
+                # try:
+                    # mirror_info = ytmirrors.get_video(ytmirrors.get_invidious_instances(), 'invidious', '', '', {'videoId': video_id})
+                # except util.FetchError as e:
+                    # mirror_info = {}
+                    # print(e)
+                # if not info['formats'] and mirror_info['formats']:
+                    # ytmirrors.update_info_with_invidious(info, mirror_info)
+                    # return info
+                player_response = '{}'
+            elif cookies_module.is_set_up():
                 headers = util.generate_api_headers(client_name=cookie_client)
                 player_data = util.get_player_data(
                     client=cookie_client,
