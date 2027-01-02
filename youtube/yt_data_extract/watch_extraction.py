@@ -677,6 +677,14 @@ def _extract_playability_error(info, player_response, error_prefix=''):
     elif not info['playability_error']: # do not override
         info['playability_error'] = error_prefix + 'Unknown playability error'
 
+    # geo restricted
+    if playability_status == 'UNPLAYABLE' and playability_reason == 'This video is not available':
+        info['is_geo_restricted'] = True
+
+    # video deleted
+    if (playability_status == 'ERROR' and playability_reason == 'This video is unavailable') or 'videoDetails' not in player_response:
+        info['is_deleted'] = True
+
 SUBTITLE_FORMATS = ('srv1', 'srv2', 'srv3', 'ttml', 'vtt')
 def extract_watch_info(polymer_json):
     info = {'playability_error': None, 'error': None,
